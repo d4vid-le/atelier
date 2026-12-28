@@ -108,10 +108,11 @@ python -m atelier.real         # step 5: the Real Studio — PACS at 64x64 RGB (
 python -m atelier.canvas       # step 6: the Frozen Canvas — TAESD + Eye + Hand (~5 min; TAESD weights auto-download once)
 python -m atelier.cost         # step 7: the Cost of Memory — retention per byte + prototype recovery (~4 min)
 python -m atelier.big          # step 8: the Big Canvas — frozen-canvas studio at 128x128 RGB (~5.5 min, 3 seeds)
-python -m unittest discover -s tests -v   # 36 tests
+python -m atelier.lean         # step 9: mixup prototypes under 1 MB + matched open-book retrieval (~6 min)
+python -m unittest discover -s tests -v   # 38 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -524,6 +525,58 @@ Step 6's frozen canvas was still soft at 64×64 (intact MSE 0.0124). v1.5 runs t
 
 ---
 
+## Step 9 — Lean Memory & the Open Book (v1.6)
+
+*Command:* `python -m atelier.lean` (5 seeds, ~6 min) → [`results/lean/`](results/lean/)
+
+Two roadmap items on the 64×64 frozen-canvas studio (frozen TAESD canvas, taught Eye 170k frozen after Academy, plastic Hand 74k).
+
+<p align="center"><img src="results/lean/fig_lean.png" alt="Step 9: mixup prototypes under 1 MB and matched open-book test-time retrieval" width="920"></p>
+
+### A · Online retention under 1 MB — generative mixup prototypes
+
+Replaying stored prototype pairs as they are gave only 25% of the gap (Step 7). **Mixup prototypes** draw two prototypes of the same culture and interpolate them in latent space (`E' = λEᵢ + (1−λ)Eⱼ`, `L' = λLᵢ + (1−λ)Lⱼ`) — memory stays K × 2,048 bytes.
+
+| Arm | Memory | Old domains MSE | Gap avoided |
+|---|---:|---:|---:|
+| When learned (floor) | — | 0.0125 ± 0.0001 | — |
+| Joint oracle | — | **0.0122 ± 0.0001** | — |
+| Archive · raw | 98.22 MB | **0.0124 ± 0.0001** | 101.5% ± 0.4% |
+| Reservoir · 500 pairs | 1.02 MB | 0.0133 ± 0.0001 | 72.0% ± 6.6% |
+| **Mixup prototypes · K=320** | **0.59 MB** | **0.0133 ± 0.0001** | **74.2% ± 5.9%** |
+| Mixup prototypes · K=160 | 0.28 MB | 0.0141 ± 0.0002 | 47.8% ± 13.6% |
+| Mixup prototypes · K=80 | 0.14 MB | 0.0146 ± 0.0003 | 31.2% ± 20.9% |
+| Prototypes · K=320 (plain) | 0.59 MB | 0.0148 ± 0.0002 | 25.0% ± 15.6% |
+| Naive sequential | — | 0.0158 ± 0.0008 | — |
+| Recovery · mixup 320 | 0.59 MB | 0.0128 ± 0.0001 | 90.4% ± 4.6% (pass 1: 79.9% ± 4.8%) |
+
+- **Under 1 MB — matching the 1 MB reservoir.** Mixup prototypes at **0.59 MB** (≈290 prototypes after dedupe) reach **0.0133 ± 0.0001**, the same as reservoir 500 (1.02 MB) with 42% less memory, and beat plain prototypes at the same bytes (0.0148, 25% of the gap) by ~3×. Generating in-between latent motifs costs no extra bytes.
+- **Interpolation fills the gaps for free.** K=160 (0.28 MB) still recovers 48% of the gap, K=80 (0.14 MB) 31%. Recovery from naive with the same 0.59 MB closes 90.4% of the gap (79.9% in pass 1) — as cheap as Step 7's plain-prototype recovery.
+
+### B · Matched open-book at test time — held-out plates
+
+Same completion MLP (trained on archive corruptions), same held-out plates (old domains). Retrieval = 16 nearest archived plates by masked pixel distance on visible pixels.
+
+| 64×64 cue | render cue (v0) | closed-book MLP | open-book kNN mean16 | open-book MLP + kNN residual16 |
+|---|---:|---:|---:|---:|
+| centre hole 16×16 | 0.0319 | **0.0153** | 0.0394 | **0.0151** (−0.95% ± 0.21%) |
+| centre hole 32×32 | 0.0994 | **0.0229** | 0.0411 | **0.0218** (−4.68% ± 2.57%) |
+| lower half missing | 0.2152 | **0.0357** | 0.0455 | **0.0339** (−5.06% ± 1.12%) |
+
+- **Retrieval alone is no substitute for the learned Hand on unseen plates:** averaging the 16 nearest archived plates' latents (open-book, 98 MB archive) is 1.3–2.6× worse than the closed-book completion MLP.
+- **Retrieval helps only as a residual correction:** `MLP(z_cue) + weighted mean(z_full − MLP(z_cue))` over the same 16 neighbours cuts MSE by ~1% (16×16 hole), ~4.7% (32×32) and ~5.1% (half) — consistent across seeds (small std) — at the cost of scanning the archive and 16 extra Eye+MLP forwards. Open-book at test time is a small trim on top of parametric completion, not the main mechanism.
+
+### Step-9 verdict
+
+| Question | Answer |
+|---|---|
+| Online retention under 1 MB? | **Yes — 0.59 MB of mixup prototypes matches the 1.02 MB reservoir** (0.0133, 74.2% gap avoided) and beats plain prototypes at equal bytes (0.0148, 25%). |
+| Does generative interpolation matter? | **Yes** — same bytes, ~3× the gap avoided vs plain prototypes; even 0.14 MB gets 31%. |
+| Does open-book retrieval beat closed-book completion? | **No** — kNN latent averaging is 1.3–2.6× worse on unseen plates. As a residual correction it trims 1–5% MSE consistently. |
+| What's left on the roadmap? | **The Long Studio** — one uninterrupted run with no task boundaries — plus coverage-aware / active-gaze selection below 0.14 MB. |
+
+---
+
 ## Repository map
 
 ```
@@ -552,8 +605,9 @@ atelier/
 │   ├── real.py                ← step 5: the Real Studio (real visual cultures, 5 seeds)
 │   ├── canvas.py              ← step 6: the Frozen Canvas (frozen TAESD + taught Eye + plastic Hand)
 │   ├── cost.py                ← step 7: the Cost of Memory (retention per byte + prototype recovery)
-│   └── big.py                 ← step 8: the Big Canvas (128x128 RGB, 3 seeds)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, ...)
+│   ├── big.py                 ← step 8: the Big Canvas (128x128 RGB, 3 seeds)
+│   └── lean.py                ← step 9: mixup prototypes + matched open-book test-time retrieval
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, lean, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -565,7 +619,8 @@ atelier/
 │   ├── real/                  ← step 5: report.json, summary.csv, fig_real.png
 │   ├── canvas/                ← step 6: report.json, summary.csv, fig_canvas.png
 │   ├── cost/                  ← step 7: report.json, summary.csv, fig_cost.png
-│   └── big/                   ← step 8: report.json, summary.csv, fig_big.png
+│   ├── big/                   ← step 8: report.json, summary.csv, fig_big.png
+│   └── lean/                  ← step 9: report.json, summary.csv, fig_lean.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -573,10 +628,9 @@ atelier/
 
 ## Roadmap
 
-- **Online retention under 1 MB (v1.6).** Prototypes recover but do not protect online; noisy-prototype and prototype+reservoir hybrids looked weak in a seed-0 pilot. Try generative latent replay (a tiny per-culture latent generator) or distillation-on-revisit to push below the ~1 MB frontier.
-- **Open-book at test time, matched.** Compare retrieval-augmented rendering (kNN-weighted latents / retrieval-corrected completion) with closed-book completion on the same held-out plates and compute budget.
-- **Attention after coverage.** Surprise and k-center both lost to random replay; test feature-cluster coverage and active gaze — against a random-replay control at matched compute.
-- **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the archive growing and the schema drifting.
+- **The Long Studio (v1.7).** One uninterrupted run over a real image stream with no task boundaries: the Hand corrects every batch, the Archive grows, the Period Eye schedules revisits — track retention, recovery and archive integrity across a long continuous session.
+- **Even leaner / attention after coverage.** Mixup prototypes already get 74% of the gap from 0.59 MB (0.14 MB → 31%). Whether a learned generator or coverage-aware / active-gaze selection can go lower — against random-replay and mixup controls at matched bytes — is open.
+- **Matched open-book at test time vs closed-book completion.** Step 9 showed kNN retrieval is worse than the learned Hand on unseen plates and only helps as a residual (1–5%); test retrieval over a compressed (prototype) memory and end-to-end latency under equal budgets.
 
 ## License
 

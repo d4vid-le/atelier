@@ -984,6 +984,109 @@ def fig_big(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_lean(out_dir: Path, agg: dict):
+    """Step-9 figure: mixup-prototype memory curve + matched open-book test-time retrieval."""
+    arms = agg["arms"]
+    ob = agg["openbook"]
+    cues = agg["config"]["cues"]
+    fig, axes = _new_fig(1, 2, figsize=(13.9, 5.8))
+
+    # ---- (a) online retention vs memory: mixup prototypes under 1 MB --------
+    ax = axes[0]
+    _style(ax)
+    fam_style = {
+        "mixup_80": (PERIOD_COLORS[3], "D", "Mixup prototypes · K=80"),
+        "mixup_160": (PERIOD_COLORS[3], "D", "Mixup prototypes · K=160"),
+        "mixup_320": (PERIOD_COLORS[3], "D", "Mixup prototypes · K=320"),
+        "prototypes_320": ("#8a836f", "D", "Prototypes · K=320 (plain)"),
+        "reservoir_500": (PERIOD_COLORS[0], "o", "Reservoir · 500 pairs"),
+        "archive_raw": (PERIOD_COLORS[4], "s", "Archive · all seen raw"),
+    }
+    seen = set()
+    for arm, (col, mk, lab) in fam_style.items():
+        a = arms[arm]
+        x = a["memory_bytes"]
+        y = a["old"]["mean"]
+        s = a["old"]["std"]
+        ax.errorbar(x, y, yerr=s, fmt=mk, ms=7.5, color=col, ecolor=col, capsize=3,
+                    elinewidth=1.4, zorder=4, label=lab if lab not in seen else None)
+        seen.add(lab)
+        tag = fig_tag = arm.replace("mixup_", "K=").replace("prototypes_", "K=").replace(
+            "reservoir_", "K=").replace("archive_raw", "raw archive")
+        if arm == "prototypes_320":
+            tag = "plain"
+        off = {"mixup_80": (26, -3), "mixup_160": (24, -3), "mixup_320": (-24, -15),
+               "prototypes_320": (22, -12), "reservoir_500": (0, 11),
+               "archive_raw": (-8, 11)}[arm]
+        ax.annotate(tag, (x, y), xytext=off, textcoords="offset points",
+                    ha="center", fontsize=7.8, color=INK)
+    floor = arms["when_learned"]["old"]["mean"]
+    oracle = arms["joint_oracle"]["old"]["mean"]
+    naive = arms["naive"]["old"]["mean"]
+    ax.axhline(naive, color=PERIOD_COLORS[1], ls="--", lw=1.5, zorder=2)
+    ax.text(1.35e5, naive + 0.00006, f"naive · no memory  {naive:.4f}",
+            color=PERIOD_COLORS[1], fontsize=8.0, va="bottom")
+    ax.axhline(floor, color=INK, ls=":", lw=1.3, alpha=0.75, zorder=2)
+    ax.text(1.35e5, floor + 0.00005, f"when learned  {floor:.4f}", color=INK,
+            fontsize=8.0, va="bottom")
+    ax.axhline(oracle, color=PERIOD_COLORS[5], ls="--", lw=1.3, alpha=0.85, zorder=2)
+    ax.text(1.35e5, oracle - 0.00005, f"oracle  {oracle:.4f}", color=PERIOD_COLORS[5],
+            fontsize=8.0, va="top")
+    ax.set_xscale("log")
+    ax.set_xlim(1.25e5, 3.0e8)
+    ys = [arms[a]["old"]["mean"] for a in arms] + [naive, floor, oracle]
+    ax.set_ylim(min(ys) - 0.00035, max(ys) + 0.00055)
+    ax.set_xlabel("memory held for online replay  (bytes, log scale)", fontsize=9.1, color=INK)
+    ax.set_ylabel("closed-book MSE on old domains", fontsize=9.1, color=INK)
+    ax.set_title("(a) Online retention vs memory: mixup prototypes", loc="left",
+                 fontsize=11.8, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.2, frameon=False, loc="center right",
+              bbox_to_anchor=(0.995, 0.40))
+    ax.grid(axis="both", color=GRID)
+
+    # ---- (b) matched open-book at test time ---------------------------------
+    ax = axes[1]
+    _style(ax)
+    methods = ["raw", "closed_mlp", "knn_mean16", "mlp_resid16"]
+    labels = {"raw": "render cue latent (v0)", "closed_mlp": "closed-book completion MLP",
+              "knn_mean16": "open-book kNN mean (16)", "mlp_resid16": "open-book MLP + kNN residual"}
+    colors = {"raw": "#8a836f", "closed_mlp": PERIOD_COLORS[4],
+              "knn_mean16": PERIOD_COLORS[5], "mlp_resid16": PERIOD_COLORS[3]}
+    cue_labels = {"hole16": "centre hole 16×16\n(6% missing)",
+                  "hole32": "centre hole 32×32\n(25% missing)",
+                  "half": "lower half missing\n(50% missing)"}
+    xs = np.arange(len(cues))
+    n = len(methods)
+    w = 0.8 / n
+    for i, m in enumerate(methods):
+        vals = [ob[c][m]["mean"] for c in cues]
+        errs = [ob[c][m]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[m], label=labels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v * 1.13, f"{v:.3f}", ha="center", va="bottom", fontsize=6.9, color=INK)
+    allv = [ob[c][m]["mean"] for m in methods for c in cues]
+    ax.set_yscale("log")
+    ax.set_ylim(min(allv) * 0.55, max(allv) * 2.3)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.4, color=INK)
+    ax.set_ylabel("completion MSE vs the full held-out plate  (log)", fontsize=9.1, color=INK)
+    ax.set_title("(b) Matched open-book at test time (held-out plates)", loc="left",
+                 fontsize=11.8, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.2, frameon=False, loc="upper left")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 9 — Lean Memory & the Open Book (v1.6): mixup prototypes and matched retrieval  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.3,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_lean.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

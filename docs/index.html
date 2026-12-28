@@ -1136,12 +1136,77 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 12 · END IN MIND                                                         -->
+<!-- 12 · STEP 9 — LEAN MEMORY & THE OPEN BOOK                                -->
+<!-- ===================================================================== -->
+<section id="step9">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">12 · Step 9 — Lean Memory &amp; the Open Book (v1.6)</div>
+      <h2>Under 1 MB — and what retrieval is actually worth.</h2>
+      <p class="sub">Two roadmap items on the 64×64 frozen-canvas studio (TAESD canvas, taught Eye 170k frozen, plastic Hand 74k). <b>A.</b> Mixup prototypes: draw two prototypes of the same culture and interpolate them in latent space — memory stays K × 2,048 bytes. <b>B.</b> Matched open-book test-time retrieval vs closed-book completion on held-out plates. <code>python -m atelier.lean</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_lean.png" alt="Step 9: mixup prototypes under 1 MB and matched open-book test-time retrieval" loading="lazy">
+      <figcaption><b>Lean memory &amp; the open book.</b> Left: closed-book MSE vs memory held for online replay (log bytes; 5 seeds, mean ± std). Mixup prototypes at 0.59 MB match the 1.02 MB reservoir; plain prototypes at the same 0.59 MB do not. Right: on held-out plates (never in the archive), open-book kNN latent averaging is far worse than the closed-book completion MLP; adding kNN residuals trims MSE by 1–5%.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>A · Online retention, old domains (photo, art_painting, cartoon), 64×64, 5 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">Memory</th><th class="num">Old domains</th><th class="num">Gap avoided</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num">—</td><td class="num">0.0125 ± 0.0001</td><td class="num">—</td></tr>
+          <tr><td class="name">Joint oracle</td><td class="num">—</td><td class="num">0.0122 ± 0.0001</td><td class="num">—</td></tr>
+          <tr><td class="name">Archive · raw</td><td class="num">98.22 MB</td><td class="num good">0.0124 ± 0.0001</td><td class="num">101.5% ± 0.4</td></tr>
+          <tr><td class="name">Reservoir · 500 pairs</td><td class="num">1.02 MB</td><td class="num">0.0133 ± 0.0001</td><td class="num">72.0% ± 6.6</td></tr>
+          <tr><td class="name">Mixup prototypes · K=320</td><td class="num">0.59 MB</td><td class="num good">0.0133 ± 0.0001</td><td class="num good">74.2% ± 5.9</td></tr>
+          <tr><td class="name">Mixup prototypes · K=160</td><td class="num">0.28 MB</td><td class="num">0.0141 ± 0.0002</td><td class="num">47.8% ± 13.6</td></tr>
+          <tr><td class="name">Mixup prototypes · K=80</td><td class="num">0.14 MB</td><td class="num">0.0146 ± 0.0003</td><td class="num">31.2% ± 20.9</td></tr>
+          <tr><td class="name">Prototypes · K=320 (plain)</td><td class="num">0.59 MB</td><td class="num">0.0148 ± 0.0002</td><td class="num bad">25.0% ± 15.6</td></tr>
+          <tr><td class="name">Naive sequential</td><td class="num">—</td><td class="num bad">0.0158 ± 0.0008</td><td class="num">—</td></tr>
+          <tr><td class="name">Recovery · mixup 320</td><td class="num">0.59 MB</td><td class="num good">0.0128 ± 0.0001</td><td class="num">90.4% ± 4.6</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-scroll reveal" style="margin-top:16px">
+      <table class="validation-table">
+        <caption>B · Matched open-book at test time — held-out plates, old domains MSE, 64×64, 5 seeds</caption>
+        <thead>
+          <tr><th>Cue</th><th class="num">render cue (v0)</th><th class="num">closed-book MLP</th><th class="num">open-book kNN mean16</th><th class="num">open-book MLP + residual16</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">centre hole 16×16</td><td class="num">0.0319</td><td class="num">0.0153</td><td class="num">0.0394</td><td class="num good">0.0151 (−0.95%)</td></tr>
+          <tr><td class="name">centre hole 32×32</td><td class="num">0.0994</td><td class="num">0.0229</td><td class="num">0.0411</td><td class="num good">0.0218 (−4.68%)</td></tr>
+          <tr><td class="name">lower half missing</td><td class="num">0.2152</td><td class="num">0.0357</td><td class="num">0.0455</td><td class="num good">0.0339 (−5.06%)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Under 1 MB — matching the 1 MB reservoir.</b> Mixup prototypes at <b>0.59 MB</b> (≈290 prototypes after dedupe) reach <b>0.0133 ± 0.0001</b> — the same as reservoir 500 (1.02 MB) with 42% less memory, and ~3× the gap avoided vs plain prototypes at the same bytes (0.0148, 25%). Generating in-between latent motifs costs no extra bytes; K=160 (0.28 MB) still gets 48% of the gap, K=80 (0.14 MB) 31%.</li>
+      <li><b>Recovery stays cheap.</b> From the naive final Hand, 6 passes over the same 0.59 MB of mixup prototypes close <b>90.4% ± 4.6%</b> of the gap (79.9% in pass 1) — as cheap as Step 7’s plain-prototype recovery.</li>
+      <li><b>Open-book retrieval alone is no substitute for the learned Hand on unseen plates.</b> Averaging the 16 nearest archived plates’ latents (98 MB archive) is 1.3–2.6× worse than the closed-book completion MLP. As a <b>residual correction</b> — <code>MLP(z_cue) + weighted mean(z_full − MLP(z_cue))</code> over the same 16 neighbours — it trims MSE by ~1% (16×16), ~4.7% (32×32) and ~5.1% (half), consistently across seeds, at the cost of scanning the archive and 16 extra forwards.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-9 verdict</h3>
+      <p><b style="color:#a5efbb">Online retention under 1 MB: yes</b> — 0.59 MB of mixup prototypes matches the 1.02 MB reservoir (0.0133, 74.2% gap avoided) and beats plain prototypes at equal bytes by ~3×. <b>Interpolation is the lever</b>, not more memory. <b>Open-book at test time:</b> kNN latent averaging loses to closed-book completion on unseen plates (0.039–0.046 vs 0.015–0.036); as a residual correction it gives a small, consistent 1–5% trim.</p>
+      <p><b>What’s left:</b> <em>The Long Studio</em> — one uninterrupted run with no task boundaries — plus coverage-aware / active-gaze selection below 0.14 MB and open-book retrieval over compressed memory.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 13 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">12 · The end in mind</div>
+      <div class="kicker">13 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -1155,7 +1220,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1.5 — shipped and runnable</div>
+            <div class="tag">In v0–v1.6 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -1169,6 +1234,7 @@
               <li>Step 6: frozen pretrained canvas (TAESD) + taught Eye (170k) + plastic Hand (74k) — intact MSE 0.0124, naive forgetting 1.27×, completion 0.015 / 0.023 / 0.035 on unseen plates</li>
               <li>Step 7: retention per byte — online retention needs ~1–3 MB of latent pairs (0.3 MB hurts), 0.66 MB of prototypes recovers 91% of the gap, the 98 MB raw archive is for history not retention</li>
               <li>Step 8: the Big Canvas at 128×128 RGB — intact MSE 0.0081 (~20.9 dB), naive forgetting 1.43×, archive 0.0081, 4.1 MB reservoir matches floor, completion 0.012 / 0.022 / 0.038 on unseen plates</li>
+              <li>Step 9: lean memory &amp; the open book — 0.59 MB mixup prototypes match the 1.02 MB reservoir (74% gap avoided); open-book kNN loses to closed-book completion on unseen plates, trimming 1–5% as a residual</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1176,9 +1242,9 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>Online retention under 1 MB: generative latent replay / distillation-on-revisit (prototype &amp; hybrid pilots negative so far)</li>
-              <li>Matched open-book test-time retrieval: kNN-weighted latents / retrieval-corrected completion vs the completion MLP</li>
-              <li>Active gaze after coverage (settled negative so far); the Long Studio on a real camera stream — weeks, not epochs</li>
+              <li>The Long Studio: one uninterrupted run over a real image stream, no task boundaries, Archive growing, Period Eye scheduling revisits</li>
+              <li>Even leaner / attention after coverage: learned generators or active gaze below 0.14 MB — against random-replay and mixup controls at matched bytes</li>
+              <li>Open-book at test time on a compressed memory, with end-to-end latency under equal budgets</li>
             </ul>
           </div>
         </div>
@@ -1195,7 +1261,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.5 — the Big Canvas &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.6 — Lean Memory &amp; the Open Book &nbsp;·&nbsp; MIT © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>

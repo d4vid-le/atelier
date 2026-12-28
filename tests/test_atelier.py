@@ -456,5 +456,35 @@ class BigCanvasTests(unittest.TestCase):
             self.assertLess(float(y[i].sum()), float(x[i].sum()))
 
 
+class LeanTests(unittest.TestCase):
+    def test_mixup_fn_convex_and_shapes(self):
+        from atelier.lean import mixup_fn
+        torch.manual_seed(0)
+        E1 = torch.rand(3, 4, 8, 8); E2 = torch.rand(2, 4, 8, 8)
+        L1 = torch.rand(3, 4, 8, 8); L2 = torch.rand(2, 4, 8, 8)
+        fn = mixup_fn([E1, E2], [L1, L2])
+        re_, rl_ = fn(torch.Generator().manual_seed(1), 10)
+        self.assertEqual(tuple(re_.shape), (10, 4, 8, 8))
+        self.assertEqual(tuple(rl_.shape), (10, 4, 8, 8))
+        self.assertGreaterEqual(float(re_.min()), min(float(E1.min()), float(E2.min())) - 1e-6)
+        self.assertLessEqual(float(re_.max()), max(float(E1.max()), float(E2.max())) + 1e-6)
+
+    def test_uniform_fn_and_replay_training(self):
+        from atelier.canvas import EyeCanvas, HandAdapter
+        from atelier.lean import train_with_replay, uniform_fn
+        torch.manual_seed(0)
+        eye = EyeCanvas()
+        hand = HandAdapter(hidden=16)
+        E = torch.randn(16, 4, 8, 8)
+        L = torch.randn(16, 4, 8, 8)
+        fn = uniform_fn(E, L)
+        re_, rl_ = fn(torch.Generator().manual_seed(0), 6)
+        self.assertEqual(tuple(re_.shape), (6, 4, 8, 8))
+        before = [p.detach().clone() for p in hand.parameters()]
+        train_with_replay(eye, hand, E, L, fn, epochs=1, batch=8, lr=1e-3, seed=0,
+                          device=torch.device("cpu"))
+        self.assertTrue(any(not torch.equal(b, p.detach()) for b, p in zip(before, hand.parameters())))
+
+
 if __name__ == "__main__":
     unittest.main()

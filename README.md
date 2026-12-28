@@ -105,10 +105,11 @@ python -m atelier.horizon      # step 2c: 14-room Long Exhibition + recovery by 
 python -m atelier.assoc        # step 3: the Associative Hand on partial cues (~2 min)
 python -m atelier.readout      # step 4: retrieval-aware readout + held-out completion (~2 min)
 python -m atelier.real         # step 5: the Real Studio — PACS at 64x64 RGB (~5 min, downloads PACS ~191 MB once)
-python -m unittest discover -s tests -v   # 30 tests
+python -m atelier.canvas       # step 6: the Frozen Canvas — TAESD + Eye + Hand (~5 min; TAESD weights auto-download once)
+python -m unittest discover -s tests -v   # 33 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`) is git-ignored.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -395,6 +396,49 @@ Leaves synthetic Fashion-MNIST conventions behind for **PACS**: real photographs
 
 ---
 
+## Step 6 — the Frozen Canvas (v1.3): a pretrained decoder as Renderer
+
+*Command:* `python -m atelier.canvas` (5 seeds, ~5 min after the one-time TAESD download) → [`results/canvas/`](results/canvas/)
+
+Step 5's bottleneck was rendering capacity. v1.3 freezes a pretrained canvas — **TAESD** (`madebyollin/taesd`, 2.45M params; the 1.22M-param decoder renders) — and divides the studio: the **Eye** (170,212 params) is trained in the Academy on photographs and then frozen; the **Hand** (74,436 params, a residual 1×1–3×3–3×3–1×1 adapter) is the only thing that learns in the rooms. Training is **latent distillation**: the frozen TAESD encoder is the teacher and Eye + Hand learn to predict its latent. Same PACS cultures at 64×64 RGB: photo (Academy) → art_painting → cartoon → sketch.
+
+<p align="center"><img src="results/canvas/fig_canvas.png" alt="Step 6: the Frozen Canvas — retention and held-out completion on PACS 64x64" width="920"></p>
+
+**A · Closed-book MSE, old domains (photo, art_painting, cartoon)**
+
+| Arm | Old domains MSE | All 4 domains MSE |
+|---|---:|---:|
+| When learned (floor) | 0.0125 ± 0.0001 | 0.0113 ± 0.0001 |
+| Joint oracle | **0.0122 ± 0.0001** | 0.0111 ± 0.0001 |
+| Archive · all seen (interleaved) | **0.0124 ± 0.0001** | 0.0112 ± 0.0000 |
+| Reservoir · 2,000 (interleaved) | 0.0125 ± 0.0001 | 0.0113 ± 0.0001 |
+| Recovery from naive (6 passes) | 0.0126 ± 0.0001 | 0.0114 ± 0.0001 |
+| Naive sequential | 0.0158 ± 0.0008 | 0.0138 ± 0.0006 |
+
+**B · Held-out plates (never in the archive) — completion MSE, old domains**
+
+| 64×64 cue | render cue latent (v0) | **completion MLP (v1)** | intact plate | nearest archived plate |
+|---|---:|---:|---:|---:|
+| centre hole 16×16 (6% missing) | 0.0319 ± 0.0010 | **0.0152 ± 0.0001** | 0.0124 ± 0.0001 | 0.0476 |
+| centre hole 32×32 (25% missing) | 0.0994 ± 0.0018 | **0.0225 ± 0.0003** | 0.0124 ± 0.0001 | 0.0506 |
+| lower half missing (50%) | 0.2152 ± 0.0011 | **0.0353 ± 0.0007** | 0.0124 ± 0.0001 | 0.0614 |
+
+- **The canvas is fixed, the Hand is tiny — and forgetting nearly vanishes.** Intact old-domain MSE drops from 0.0225 (Step 5's 3.6M from-scratch conv AE, ~16.5 dB) to **0.0124 (~19.1 dB)**; naive forgetting falls from 2.96× to **1.27× ± 0.06** (old domains 0.0158 vs 0.0125 when learned) because the pretrained canvas and frozen Eye already generalise across cultures and only a 74k-param Hand adapts. Archive interleaved sits at **0.0124** (floor, 0.0002 above oracle); recovery closes **95.2% ± 4.3%** of the gap (80.0% in pass 1).
+- **Completion improves where it matters.** Held-out 16×16 hole: 0.0152 vs 0.0244 in Step 5 (intact 0.0124); 32×32: 0.0225 vs 0.0290; half: 0.0353 vs 0.0389 — beating nearest-archive look-up on every cue. Raw v0 rendering actually gets worse for the half cue (0.215) because the frozen canvas was never trained on corrupted latents; the completion Hand is what makes partial cues usable.
+- **What this shows:** freezing the Renderer to a pretrained canvas is a double win — quality up and forgetting down — but it changes the problem. With a 74k-param Hand the naive→archive gap is only 0.0033 MSE, so retention is no longer the hard part; representation, cost and generalisation are.
+
+### Step-6 verdict
+
+| Question | Answer |
+|---|---|
+| Does a frozen pretrained canvas raise rendering quality? | **Yes** — intact old-domain MSE 0.0225 → **0.0124** (~19.1 dB); photo 0.0095 vs TAESD-native 0.0079. |
+| Does a 74k-param Hand adapt to real visual cultures? | **Yes** — archive 0.0124, oracle 0.0122; recovery closes 95.2% of the gap. |
+| Does forgetting disappear? | **Mostly** — naive forgetting drops 2.96× → **1.27×**; the Hand is small and the canvas generalises. |
+| Does the completion Hand still generalise on unseen plates? | **Yes** — 0.0152 / 0.0225 / 0.0353 vs v0 0.0319 / 0.0994 / 0.2152; beats look-up on all cues. |
+| What's next? | **Adaptive studio & cost:** archive compression (motif prototypes) and retention-per-byte, growing the Hand vs the canvas, open-book test-time retrieval matched against closed-book, and the Long Studio on a real stream. |
+
+---
+
 ## Repository map
 
 ```
@@ -420,8 +464,9 @@ atelier/
 │   ├── assoc.py               ← step 3: associative Hand (fast weights + completion MLP)
 │   ├── readout.py             ← step 4: retrieval-aware readout + held-out completion
 │   ├── pacs.py                ← step 5: PACS dataset (64x64 RGB) + Studio64 model + 64px cues
-│   └── real.py                ← step 5: the Real Studio (real visual cultures, 5 seeds)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, ...)
+│   ├── real.py                ← step 5: the Real Studio (real visual cultures, 5 seeds)
+│   └── canvas.py              ← step 6: the Frozen Canvas (frozen TAESD + taught Eye + plastic Hand)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -430,7 +475,8 @@ atelier/
 │   ├── horizon/               ← step 2c: report.json, summary.csv, fig_horizon.png
 │   ├── assoc/                 ← step 3: report.json, summary.csv, fig_assoc.png
 │   ├── readout/               ← step 4: report.json, summary.csv, fig_readout.png
-│   └── real/                  ← step 5: report.json, summary.csv, fig_real.png
+│   ├── real/                  ← step 5: report.json, summary.csv, fig_real.png
+│   └── canvas/                ← step 6: report.json, summary.csv, fig_canvas.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -438,12 +484,12 @@ atelier/
 
 ## Roadmap
 
-- **A stronger Renderer (v1.3).** Step 5 showed the bottleneck is now rendering capacity: intact MSE 0.0225 (PSNR ≈ 16.5 dB) at 64×64 with a 3.6M-param conv AE. Try a pretrained / frozen decoder, a VAE or small diffusion canvas, and 128×128+ plates so completion quality is not capped by the canvas.
-- **Retention at what cost.** Full archive interleaved beats a 2,000-plate reservoir by 0.0004 MSE for 15× the memory (Step 2a). Study archive compression / motif prototypes and when the zero-loss guarantee is worth its bytes.
-- **Open-book at test time, matched.** Step 2b measured retrieval on archived probes; next, retrieval-augmented rendering for held-out plates and open-book vs closed-book side by side in the stream.
-- **Attention after coverage.** Surprise and k-center both lost to random replay; try spatial/feature-cluster coverage and active gaze during the stream — against a random-replay control at matched compute.
-- **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the hash chain growing and the schema drifting.
+- **Adaptive studio & cost (v1.4).** With a frozen canvas forgetting nearly vanishes (naive 1.27×); next: grow the Hand only when needed, compress the archive to motif prototypes, and report retention-per-byte.
+- **Bigger canvas, bigger plates.** TAESD at 64×64 is still soft (intact ≈ 0.0124); try 128×128 (TAESD recon ≈ 0.005–0.008) and stronger pretrained decoders on higher-resolution real images.
+- **Open-book at test time, matched.** Compare retrieval-augmented rendering with closed-book completion on the same held-out plates and the same compute budget.
+- **Attention after coverage.** Surprise and k-center both lost to random replay; test feature-cluster coverage and active gaze — against a random-replay control at matched compute.
+- **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the archive growing and the schema drifting.
 
 ## License
 
-MIT © 2026 David Le. Three.js is MIT-licensed (vendored in `docs/vendor/`).
+MIT © 2026 David Le. Three.js is MIT-licensed (vendored in `docs/vendor/`). Step 6 uses the TAESD weights by Ollin Boer Bohan (`madebyollin/taesd`), downloaded at runtime from Hugging Face as a frozen canvas; PACS is downloaded from the `flwrlabs/pacs` Hugging Face dataset.

@@ -1,0 +1,49 @@
+section,key,sub,mean,std
+arm_old_mean,when_learned,"old(photo,art,cartoon)",0.012454,0.000054
+arm_all_mean,when_learned,all(4 domains),0.011271,0.000051
+arm_old_mean,joint_oracle,"old(photo,art,cartoon)",0.012245,0.000111
+arm_all_mean,joint_oracle,all(4 domains),0.011081,0.000105
+arm_old_mean,archive,"old(photo,art,cartoon)",0.012405,0.000063
+arm_all_mean,archive,all(4 domains),0.011224,0.000041
+arm_old_mean,reservoir_2000,"old(photo,art,cartoon)",0.012474,0.000067
+arm_all_mean,reservoir_2000,all(4 domains),0.011282,0.000072
+arm_old_mean,naive,"old(photo,art,cartoon)",0.015762,0.000758
+arm_all_mean,naive,all(4 domains),0.013752,0.000561
+arm_old_mean,recovery_random,"old(photo,art,cartoon)",0.012614,0.000098
+arm_all_mean,recovery_random,all(4 domains),0.011416,0.000121
+held_out_mse,hole16,raw_old,0.031904,0.000965
+held_out_mse,hole16,raw_all,0.038044,0.001344
+held_out_mse,hole16,mlp_old,0.015150,0.000071
+held_out_mse,hole16,mlp_all,0.013700,0.000066
+held_out_mse,hole16,intact_old,0.012405,0.000063
+held_out_mse,hole16,intact_all,0.011224,0.000041
+held_out_mse,hole16,open_near_old,0.047597,0.000000
+held_out_mse,hole16,open_near_all,0.039637,0.000000
+held_out_mse,hole32,raw_old,0.099429,0.001817
+held_out_mse,hole32,raw_all,0.126946,0.003156
+held_out_mse,hole32,mlp_old,0.022501,0.000310
+held_out_mse,hole32,mlp_all,0.020019,0.000278
+held_out_mse,hole32,intact_old,0.012405,0.000063
+held_out_mse,hole32,intact_all,0.011224,0.000041
+held_out_mse,hole32,open_near_old,0.050599,0.000000
+held_out_mse,hole32,open_near_all,0.042200,0.000000
+held_out_mse,half,raw_old,0.215204,0.001080
+held_out_mse,half,raw_all,0.278438,0.001864
+held_out_mse,half,mlp_old,0.035342,0.000655
+held_out_mse,half,mlp_all,0.029540,0.000483
+held_out_mse,half,intact_old,0.012405,0.000063
+held_out_mse,half,intact_all,0.011224,0.000041
+held_out_mse,half,open_near_old,0.061397,0.000000
+held_out_mse,half,open_near_all,0.050355,0.000000
+recovery_curve,pass_0,old_mean,0.015762,0.000758
+recovery_curve,pass_1,old_mean,0.013114,0.000155
+recovery_curve,pass_2,old_mean,0.012788,0.000068
+recovery_curve,pass_3,old_mean,0.012808,0.000150
+recovery_curve,pass_4,old_mean,0.012709,0.000166
+recovery_curve,pass_5,old_mean,0.012614,0.000093
+recovery_curve,pass_6,old_mean,0.012614,0.000098
+derived,archive_gap_avoided,,1.014659,0.004065
+derived,forgetting_factor_naive,,1.265787,0.064281
+derived,recovery_final_gap_closed,,0.952202,0.043231
+derived,recovery_pass1_gap_closed,,0.799860,0.022625
+derived,reservoir_2000_gap_avoided,,0.992370,0.014046

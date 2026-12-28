@@ -376,5 +376,44 @@ class PacsTests(unittest.TestCase):
         self.assertEqual(tuple(c(torch.zeros(3, 192)).shape), (3, 192))
 
 
+class CanvasTests(unittest.TestCase):
+    def test_eye_and_hand_shapes_and_params(self):
+        from atelier.canvas import EyeCanvas, HandAdapter, count_params
+        eye = EyeCanvas()
+        hand = HandAdapter()
+        x = torch.rand(2, 3, 64, 64)
+        z = eye(x)
+        self.assertEqual(tuple(z.shape), (2, 4, 8, 8))
+        out = hand(z)
+        self.assertEqual(tuple(out.shape), (2, 4, 8, 8))
+        self.assertEqual(count_params(eye), 170212)
+        self.assertEqual(count_params(hand), 74436)
+
+    def test_train_hand_on_cached_latents_changes_hand_only(self):
+        from atelier.canvas import EyeCanvas, HandAdapter, train_hand
+        torch.manual_seed(0)
+        eye = EyeCanvas()
+        hand = HandAdapter(hidden=16)
+        E = torch.randn(24, 4, 8, 8)
+        L = torch.randn(24, 4, 8, 8)
+        before = [p.detach().clone() for p in hand.parameters()]
+        train_hand(eye, hand, E, L, epochs=2, batch=8, lr=1e-3, seed=0,
+                   device=torch.device("cpu"))
+        self.assertTrue(any(not torch.equal(b, p.detach()) for b, p in zip(before, hand.parameters())))
+        self.assertTrue(all(not p.requires_grad for p in eye.parameters()))
+
+    def test_train_eye_hand_updates_eye(self):
+        from atelier.canvas import EyeCanvas, HandAdapter, train_eye_hand
+        torch.manual_seed(0)
+        eye = EyeCanvas()
+        hand = HandAdapter(hidden=16)
+        x = torch.rand(8, 3, 64, 64)
+        L = torch.randn(8, 4, 8, 8)
+        before = [p.detach().clone() for p in eye.parameters()]
+        train_eye_hand(eye, hand, x, L, epochs=1, batch=4, lr=1e-3, seed=0,
+                       device=torch.device("cpu"))
+        self.assertTrue(any(not torch.equal(b, p.detach()) for b, p in zip(before, eye.parameters())))
+
+
 if __name__ == "__main__":
     unittest.main()

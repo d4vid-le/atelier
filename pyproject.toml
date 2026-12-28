@@ -13,6 +13,7 @@ dependencies = [
     "matplotlib>=3.8",
     "pillow>=10.0",
     "scipy>=1.11",
+    "diffusers>=0.30",
 ]
 
 [project.scripts]
@@ -24,6 +25,7 @@ atelier-horizon = "atelier.horizon:main"
 atelier-assoc = "atelier.assoc:main"
 atelier-readout = "atelier.readout:main"
 atelier-real = "atelier.real:main"
+atelier-canvas = "atelier.canvas:main"
 
 [build-system]
 requires = ["setuptools>=68"]

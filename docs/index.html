@@ -958,12 +958,73 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 09 · END IN MIND                                                         -->
+<!-- 09 · STEP 6 — THE FROZEN CANVAS (TAESD + EYE + HAND)                     -->
+<!-- ===================================================================== -->
+<section id="step6">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">09 · Step 6 — the Frozen Canvas (v1.3)</div>
+      <h2>Freeze the canvas. Teach the Eye. Grow the Hand.</h2>
+      <p class="sub">Step 5’s bottleneck was rendering capacity. v1.3 freezes a pretrained canvas — <b>TAESD</b> (<code>madebyollin/taesd</code>, 2.45M params; the 1.22M decoder renders) — and divides the studio: the <b>Eye</b> (170,212 params) is trained in the Academy on photographs, then frozen; the <b>Hand</b> (74,436 params, residual 1×1–3×3–3×3–1×1 adapter) is the only thing that learns in the rooms. Training is latent distillation: the frozen TAESD encoder is the teacher. PACS 64×64 RGB: photo → art_painting → cartoon → sketch. <code>python -m atelier.canvas</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_canvas.png" alt="Step 6: the Frozen Canvas — retention and held-out completion on PACS 64x64" loading="lazy">
+      <figcaption><b>The Frozen Canvas.</b> Left: closed-book MSE on the old visual cultures after the stream through sketch. Archive interleaved sits at the floor (0.0124), 0.0002 above the oracle; naive forgets only 1.27×. Right: on held-out plates never in the archive, the completion MLP beats v0 and archive look-up from every 64×64 cue, landing at 0.015 / 0.023 / 0.035 against a 0.0124 intact plate.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>A · Closed-book MSE, old domains (photo, art_painting, cartoon), 64×64 RGB, 5 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">old domains</th><th class="num">all 4 domains</th><th>What it is</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num">0.0125 ± 0.0001</td><td class="num">0.0113 ± 0.0001</td><td>reference</td></tr>
+          <tr><td class="name">Joint oracle</td><td class="num good">0.0122 ± 0.0001</td><td class="num">0.0111 ± 0.0001</td><td>one Hand, all four cultures at once</td></tr>
+          <tr><td class="name">Archive · all seen (interleaved)</td><td class="num good">0.0124 ± 0.0001</td><td class="num">0.0112 ± 0.0000</td><td>every seen plate, mixed batches</td></tr>
+          <tr><td class="name">Reservoir · 2,000 (interleaved)</td><td class="num">0.0125 ± 0.0001</td><td class="num">0.0113 ± 0.0001</td><td>compute-matched baseline</td></tr>
+          <tr><td class="name">Recovery from naive (6 passes)</td><td class="num">0.0126 ± 0.0001</td><td class="num">0.0114 ± 0.0001</td><td>random revisit from the forgotten state</td></tr>
+          <tr><td class="name">Naive sequential</td><td class="num bad">0.0158 ± 0.0008</td><td class="num">0.0138 ± 0.0006</td><td>the control</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-scroll reveal" style="margin-top:16px">
+      <table class="validation-table">
+        <caption>B · Held-out plates (never in the archive) — completion MSE, old domains, 5 seeds</caption>
+        <thead>
+          <tr><th>Cue (64×64)</th><th class="num">render cue (v0)</th><th class="num">completion MLP (v1)</th><th class="num">intact plate</th><th class="num">nearest archived</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">centre hole 16×16 · 6% missing</td><td class="num">0.0319 ± 0.0010</td><td class="num good">0.0152 ± 0.0001</td><td class="num">0.0124 ± 0.0001</td><td class="num">0.0476</td></tr>
+          <tr><td class="name">centre hole 32×32 · 25% missing</td><td class="num">0.0994 ± 0.0018</td><td class="num good">0.0225 ± 0.0003</td><td class="num">0.0124 ± 0.0001</td><td class="num">0.0506</td></tr>
+          <tr><td class="name">lower half missing · 50%</td><td class="num">0.2152 ± 0.0011</td><td class="num good">0.0353 ± 0.0007</td><td class="num">0.0124 ± 0.0001</td><td class="num">0.0614</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>The canvas is fixed, the Hand is tiny — and forgetting nearly vanishes.</b> Intact old-domain MSE drops from 0.0225 (Step 5, ~16.5 dB) to <b>0.0124 (~19.1 dB)</b>; naive forgetting falls from 2.96× to <b>1.27× ± 0.06</b> (0.0158 vs 0.0125 when learned), because the pretrained canvas and frozen Eye already generalise across cultures and only a 74k-param Hand adapts. Archive interleaved sits at <b>0.0124</b> (floor, 0.0002 above oracle); recovery closes <b>95.2% ± 4.3%</b> of the gap (80.0% in pass 1).</li>
+      <li><b>Completion improves where it matters.</b> Held-out 16×16 hole: 0.0152 vs 0.0244 in Step 5 (intact 0.0124); 32×32: 0.0225 vs 0.0290; half: 0.0353 vs 0.0389 — beating nearest-archive look-up on every cue. Raw v0 rendering gets worse for the half cue (0.215) because the frozen canvas was never trained on corrupted latents; the completion Hand is what makes partial cues usable.</li>
+      <li><b>What this shows.</b> Freezing the Renderer to a pretrained canvas is a double win — quality up, forgetting down — but it changes the problem: with a 74k-param Hand the naive→archive gap is only 0.0033 MSE, so retention is no longer the hard part. Representation, cost and generalisation are.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-6 verdict</h3>
+      <p><b style="color:#a5efbb">Confirmed:</b> a frozen pretrained canvas raises intact quality (0.0225 → 0.0124), a 74k-param Hand still adapts to real visual cultures (archive 0.0124, oracle 0.0122, recovery 95.2% of the gap), forgetting drops to 1.27×, and the completion Hand still generalises to unseen plates (0.015 / 0.023 / 0.035 vs v0 0.032 / 0.099 / 0.215), beating archive look-up on every cue.</p>
+      <p><b>Next:</b> adaptive studio &amp; cost — grow the Hand only when needed, compress the archive to motif prototypes and report retention-per-byte; then bigger canvas &amp; plates (128×128+), matched open-book test-time retrieval, and the Long Studio on a real stream.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 10 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">09 · The end in mind</div>
+      <div class="kicker">10 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -977,7 +1038,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1.2 — shipped and runnable</div>
+            <div class="tag">In v0–v1.3 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -988,6 +1049,7 @@
               <li>Step 3: associative Hand completes cues — top-1 97% / 59% / 23% and MSE 0.008 / 0.014 / 0.022, retention unchanged at 0.0062</li>
               <li>Step 4: readout was the wall — masked lookup 100% from any cue; Renderer re-rank 99/90/63%; completion MLP generalises to unseen plates (0.008 / 0.012 / 0.021)</li>
               <li>Step 5: real visual cultures (PACS 64×64 RGB) — archive 0.0225 vs naive 0.0689 (3× forgetting), recovery 98.5% of the gap, completion MLP 0.024 / 0.029 / 0.039 on unseen plates</li>
+              <li>Step 6: frozen pretrained canvas (TAESD) + taught Eye (170k) + plastic Hand (74k) — intact MSE 0.0124, naive forgetting 1.27×, completion 0.015 / 0.023 / 0.035 on unseen plates</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -995,8 +1057,8 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>A stronger Renderer: pretrained / frozen decoder, VAE or small diffusion canvas, 128×128+ plates (intact MSE 0.0225 is now the bottleneck)</li>
-              <li>Retention at what cost: archive compression and motif prototypes; when zero-loss is worth the bytes</li>
+              <li>Adaptive studio &amp; cost: grow the Hand only when needed, compress the archive to motif prototypes, report retention-per-byte</li>
+              <li>Bigger canvas, bigger plates: TAESD at 128×128+ (intact 0.0124 at 64×64 is still soft) and stronger pretrained decoders</li>
               <li>Open-book retrieval for held-out plates, side by side with closed-book in the stream</li>
               <li>Active gaze after coverage; the Long Studio on a real camera stream — weeks, not epochs</li>
             </ul>
@@ -1015,7 +1077,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.2 — the Real Studio &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.3 — the Frozen Canvas &nbsp;·&nbsp; MIT © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>

@@ -430,5 +430,31 @@ class CostTests(unittest.TestCase):
         self.assertEqual(RAW_BYTES_PER_PLATE, 12288)
 
 
+class BigCanvasTests(unittest.TestCase):
+    def test_eye_and_hand_are_resolution_agnostic(self):
+        from atelier.canvas import EyeCanvas, HandAdapter
+        eye = EyeCanvas()
+        hand = HandAdapter()
+        x = torch.rand(2, 3, 128, 128)
+        z = eye(x)
+        self.assertEqual(tuple(z.shape), (2, 4, 16, 16))
+        self.assertEqual(tuple(hand(z).shape), (2, 4, 16, 16))
+
+    def test_cues_and_corruptions_at_128(self):
+        from atelier.big import CUES, corrupt_plates_128, cue_mask128, make_cue128
+        x = torch.ones(2, 3, 128, 128)
+        for cue in CUES:
+            m = cue_mask128(x, cue)
+            self.assertEqual(tuple(m.shape), (2, 3, 128, 128))
+            self.assertLess(float(m.sum()), float(x.sum()))
+        self.assertEqual(float(cue_mask128(x, "half")[:, :, 64:].sum()), 0.0)
+        self.assertEqual(float(cue_mask128(x, "hole32")[0, 0].sum()), 128 * 128 - 32 * 32)
+        self.assertTrue(torch.equal(make_cue128(x, "hole64"), cue_mask128(x, "hole64")))
+        y = corrupt_plates_128(x, torch.Generator().manual_seed(3))
+        self.assertEqual(tuple(y.shape), (2, 3, 128, 128))
+        for i in range(2):
+            self.assertLess(float(y[i].sum()), float(x[i].sum()))
+
+
 if __name__ == "__main__":
     unittest.main()

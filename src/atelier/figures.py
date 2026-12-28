@@ -893,6 +893,97 @@ def fig_cost(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_big(out_dir: Path, agg: dict):
+    """Step-8 figure: the Big Canvas (128x128 RGB) - retention and held-out completion."""
+    arms = agg["arms"]
+    held = agg["held_out"]
+    cues = agg["config"]["cues"]
+    cue_labels = {"hole32": "centre hole 32×32\n(6% missing)",
+                  "hole64": "centre hole 64×64\n(25% missing)",
+                  "half": "lower half missing\n(50% missing)"}
+
+    fig, axes = _new_fig(1, 2, figsize=(13.9, 5.8))
+
+    # ---- (a) closed-book retention at 128x128 -------------------------------
+    ax = axes[0]
+    _style(ax)
+    order = ["joint_oracle", "archive_raw", "reservoir_1500", "reservoir_500",
+             "recovery_prototypes", "naive"]
+    labels = {"joint_oracle": "Joint oracle\n(all 4 cultures at once)",
+              "archive_raw": "Archive · raw\n(392.9 MB)",
+              "reservoir_1500": "Reservoir · 1,500 pairs\n(12.3 MB)",
+              "reservoir_500": "Reservoir · 500 pairs\n(4.1 MB)",
+              "recovery_prototypes": "Recovery · prototypes\n(2.6 MB)",
+              "naive": "Naive sequential"}
+    colors = {"joint_oracle": PERIOD_COLORS[5], "archive_raw": PERIOD_COLORS[4],
+              "reservoir_1500": PERIOD_COLORS[0], "reservoir_500": "#8391a5",
+              "recovery_prototypes": PERIOD_COLORS[2], "naive": PERIOD_COLORS[1]}
+    ys = np.arange(len(order))[::-1]
+    means = [arms[a]["old"]["mean"] for a in order]
+    stds = [arms[a]["old"]["std"] for a in order]
+    ax.barh(ys, means, xerr=stds, color=[colors[a] for a in order], height=0.62,
+            capsize=3, error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    maxx = max(m + s for m, s in zip(means, stds))
+    for y, m, s in zip(ys, means, stds):
+        ax.text(m + s + maxx * 0.02, y, f"{m:.4f} ± {s:.4f}", va="center",
+                ha="left", fontsize=8.6, color=INK, family="monospace")
+    floor = arms["when_learned"]["old"]["mean"]
+    ax.axvline(floor, color=INK, ls=":", lw=1.4, alpha=0.7, zorder=2)
+    ax.text(floor + maxx * 0.015, ys.max() + 0.42,
+            f"when learned  {floor:.4f}", color=INK, fontsize=8.2, va="bottom", alpha=0.85)
+    ax.set_yticks(ys)
+    ax.set_yticklabels([labels[a] for a in order], fontsize=8.4, color=INK)
+    ax.set_xlim(0, maxx * 1.5)
+    ax.set_xlabel("closed-book MSE on old domains (photo, art painting, cartoon)",
+                  fontsize=9.0, color=INK)
+    ax.set_title("(a) 128×128 RGB: photo → art → cartoon → sketch", loc="left",
+                 fontsize=11.6, fontweight="bold", color=INK, pad=10)
+    ax.grid(axis="x", color=GRID)
+    ax.grid(axis="y", visible=False)
+
+    # ---- (b) held-out completion at 128x128 ---------------------------------
+    ax = axes[1]
+    _style(ax)
+    hmethods = ["raw", "mlp"]
+    hlabels = {"raw": "render cue latent (v0)", "mlp": "completion MLP (v1)"}
+    hcolors = {"raw": "#8a836f", "mlp": PERIOD_COLORS[3]}
+    xs = np.arange(len(cues))
+    n = len(hmethods)
+    w = 0.62 / n
+    for i, m in enumerate(hmethods):
+        vals = [held[c][f"{m}_old"]["mean"] for c in cues]
+        errs = [held[c][f"{m}_old"]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=hcolors[m], label=hlabels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v * 1.14, f"{v:.4f}", ha="center", va="bottom",
+                    fontsize=7.8, color=INK)
+    intact = float(np.mean([held[c]["intact_old"]["mean"] for c in cues]))
+    ax.axhline(intact, color=INK, ls=":", lw=1.4, zorder=2)
+    ax.text(1.0, intact * 0.82, f"intact plate  {intact:.4f}", ha="center",
+            va="top", fontsize=8.2, color=INK)
+    allv = [held[c][f"{m}_old"]["mean"] for m in hmethods for c in cues]
+    ax.set_yscale("log")
+    ax.set_ylim(min(min(allv), intact) * 0.48, max(allv) * 2.1)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylabel("completion MSE vs the full held-out plate  (log)", fontsize=9.0, color=INK)
+    ax.set_title("(b) Unseen plates: completion from 128×128 cues", loc="left",
+                 fontsize=11.6, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.8, frameon=False, loc="upper left")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 8 — the Big Canvas (v1.5): frozen TAESD studio at 128×128 RGB  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.6,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_big.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

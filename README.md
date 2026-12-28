@@ -107,10 +107,11 @@ python -m atelier.readout      # step 4: retrieval-aware readout + held-out comp
 python -m atelier.real         # step 5: the Real Studio — PACS at 64x64 RGB (~5 min, downloads PACS ~191 MB once)
 python -m atelier.canvas       # step 6: the Frozen Canvas — TAESD + Eye + Hand (~5 min; TAESD weights auto-download once)
 python -m atelier.cost         # step 7: the Cost of Memory — retention per byte + prototype recovery (~4 min)
-python -m unittest discover -s tests -v   # 34 tests
+python -m atelier.big          # step 8: the Big Canvas — frozen-canvas studio at 128x128 RGB (~5.5 min, 3 seeds)
+python -m unittest discover -s tests -v   # 36 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -479,6 +480,50 @@ Step 6 made forgetting small and cheap; v1.4 asks how little memory is actually 
 
 ---
 
+## Step 8 — the Big Canvas (v1.5): 128×128 RGB
+
+*Command:* `python -m atelier.big` (3 seeds, ~5.5 min after TAESD/PACS cached) → [`results/big/`](results/big/)
+
+Step 6's frozen canvas was still soft at 64×64 (intact MSE 0.0124). v1.5 runs the same studio at **128×128 RGB**: frozen TAESD canvas (latent 4×16×16 = 1,024 dims), taught Eye (170,212 params, frozen after Academy), plastic Hand (74,436 params). Same PACS cultures: photo (Academy) → art_painting → cartoon → sketch; metrics on the old domains (photo, art, cartoon). Memory: 8,192 bytes per latent pair, 49,152 bytes per raw RGB plate.
+
+<p align="center"><img src="results/big/fig_big.png" alt="Step 8: the Big Canvas — 128x128 RGB retention and held-out completion" width="920"></p>
+
+**A · Closed-book MSE, old domains (photo, art_painting, cartoon)**
+
+| Arm | Memory | Old domains MSE | All 4 domains MSE |
+|---|---:|---:|---:|
+| When learned (floor) | — | 0.0083 ± 0.0001 | 0.0082 ± 0.0001 |
+| Joint oracle | — | **0.0079 ± 0.0001** | 0.0079 ± 0.0001 |
+| Archive · raw | 392.87 MB | **0.0081 ± 0.0001** | 0.0081 ± 0.0001 |
+| Reservoir · 1,500 pairs | 12.29 MB | **0.0082 ± 0.0000** | 0.0081 ± 0.0000 |
+| Reservoir · 500 pairs | 4.10 MB | 0.0082 ± 0.0000 | 0.0081 ± 0.0000 |
+| Recovery · prototypes 320 | 2.62 MB | 0.0083 ± 0.0002 | 0.0083 ± 0.0002 |
+| Naive sequential | — | 0.0119 ± 0.0007 | 0.0108 ± 0.0005 |
+
+**B · Held-out plates (never in the archive) — completion MSE, old domains**
+
+| 128×128 cue | render cue latent (v0) | **completion MLP (v1)** | intact plate |
+|---|---:|---:|---:|
+| centre hole 32×32 (6% missing) | 0.0296 ± 0.0006 | **0.0118 ± 0.0001** | 0.0081 ± 0.0001 |
+| centre hole 64×64 (25% missing) | 0.1007 ± 0.0005 | **0.0218 ± 0.0011** | 0.0081 ± 0.0001 |
+| lower half missing (50%) | 0.2140 ± 0.0002 | **0.0380 ± 0.0016** | 0.0081 ± 0.0001 |
+
+- **Bigger canvas, sharper memory.** Intact old-domain MSE drops from 0.0124 (64×64, ~19.1 dB) to **0.0081 (~20.9 dB)** — photo 0.0060, art 0.0088, cartoon 0.0096, sketch 0.0079. Naive forgetting is 1.43× ± 0.07 (vs 1.27× at 64×64). Archive interleaved sits 0.0002 above the oracle (~105% of the gap avoided); reservoir 500 pairs (4.1 MB) already matches the floor; recovery from naive with 2.6 MB of prototypes closes 99.0% in pass 1 and 100.6% after 6 passes.
+- **Completion: better for small holes, flat for large ones.** 6% hole: 0.0118 vs 0.0152 at 64×64 (and vs v0 0.0296); 25% hole: 0.0218 ≈ 0.0225; half: 0.0380 slightly worse than 0.0353 (the 1,024-d completion MLP saw 1,200 steps instead of 3,000 and half a 128×128 plate is more to invent). v0 raw rendering is 5–6× worse than the completion Hand on every cue.
+- **Cost scales with pixels.** At 128×128 one latent pair is 8 KB and a raw plate 49 KB → the full archive raw is 392.9 MB, while 320 prototypes are 2.6 MB and 500 latent pairs 4.1 MB. The Step-7 hierarchy holds: tiny prototypes recover, a few MB of pairs protect online, the raw archive is for history.
+- **Still open (v1.6):** online retention under 1 MB. A pilot probe (seed 0) of noisy prototypes (σ 0.1–0.25: 0.0145 vs 0.0150 naive), prototypes + reservoir hybrids, and random reservoirs ≤ 0.5 MB found nothing that cleanly beats the ~1 MB frontier from Step 7.
+
+### Step-8 verdict
+
+| Question | Answer |
+|---|---|
+| Does the frozen-canvas studio scale to 128×128? | **Yes** — intact old-domain MSE 0.0081 (~20.9 dB vs 19.1 at 64×64); oracle 0.0079. |
+| Does retention hold at 128? | **Yes** — archive 0.0081, reservoir 500 (4.1 MB) 0.0082, naive 0.0119 (1.43× forgetting); recovery with 2.6 MB prototypes closes 100.6% of the gap. |
+| Does completion improve at 128? | **Partly** — 6% hole 0.0118 (vs 0.0152 at 64), 25% hole 0.0218 (≈0.0225), half 0.0380 (≈0.0353). |
+| What's still on the roadmap? | Online retention under 1 MB (no recipe yet); matched open-book test-time retrieval; attention after coverage (settled negative so far); the Long Studio on a real stream. |
+
+---
+
 ## Repository map
 
 ```
@@ -506,8 +551,9 @@ atelier/
 │   ├── pacs.py                ← step 5: PACS dataset (64x64 RGB) + Studio64 model + 64px cues
 │   ├── real.py                ← step 5: the Real Studio (real visual cultures, 5 seeds)
 │   ├── canvas.py              ← step 6: the Frozen Canvas (frozen TAESD + taught Eye + plastic Hand)
-│   └── cost.py                ← step 7: the Cost of Memory (retention per byte + prototype recovery)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, ...)
+│   ├── cost.py                ← step 7: the Cost of Memory (retention per byte + prototype recovery)
+│   └── big.py                 ← step 8: the Big Canvas (128x128 RGB, 3 seeds)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -518,7 +564,8 @@ atelier/
 │   ├── readout/               ← step 4: report.json, summary.csv, fig_readout.png
 │   ├── real/                  ← step 5: report.json, summary.csv, fig_real.png
 │   ├── canvas/                ← step 6: report.json, summary.csv, fig_canvas.png
-│   └── cost/                  ← step 7: report.json, summary.csv, fig_cost.png
+│   ├── cost/                  ← step 7: report.json, summary.csv, fig_cost.png
+│   └── big/                   ← step 8: report.json, summary.csv, fig_big.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -526,9 +573,8 @@ atelier/
 
 ## Roadmap
 
-- **Bigger canvas, bigger plates (v1.5).** TAESD at 64×64 is still soft (intact ≈ 0.0124); run the frozen-canvas studio at 128×128 (TAESD recon ≈ 0.005–0.008) and on harder real cultures.
-- **Online retention with tiny memory (v1.5).** Prototypes recover (0.66 MB → 91%) but do not protect online (0.66 MB → 26%); try prototypes + a small random reservoir, or generative latent replay, to get online retention under 1 MB.
-- **Open-book at test time, matched.** Compare retrieval-augmented rendering with closed-book completion on the same held-out plates and the same compute budget.
+- **Online retention under 1 MB (v1.6).** Prototypes recover but do not protect online; noisy-prototype and prototype+reservoir hybrids looked weak in a seed-0 pilot. Try generative latent replay (a tiny per-culture latent generator) or distillation-on-revisit to push below the ~1 MB frontier.
+- **Open-book at test time, matched.** Compare retrieval-augmented rendering (kNN-weighted latents / retrieval-corrected completion) with closed-book completion on the same held-out plates and compute budget.
 - **Attention after coverage.** Surprise and k-center both lost to random replay; test feature-cluster coverage and active gaze — against a random-replay control at matched compute.
 - **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the archive growing and the schema drifting.
 

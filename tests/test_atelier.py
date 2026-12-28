@@ -1,0 +1,224 @@
+"""Unit tests for the ATELIER prototype (fast, CPU-only)."""
+
+from __future__ import annotations
+
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import numpy as np
+import torch
+
+from atelier.archive import GENESIS, PLATE_BYTES, Archive
+from atelier.config import STREAM_PERIODS
+from atelier.data import apply_period
+from atelier.engine import (
+    clone_hand,
+    evaluate_periods,
+    per_plate_errors,
+    train_schema,
+)
+from atelier.models import Academy, Eye, Renderer, count_parameters
+from atelier.salon import plates_to_tensor, select_period_eye, select_random
+
+
+def _plates(n: int, seed: int = 0) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    return rng.integers(0, 256, size=(n, PLATE_BYTES), dtype=np.uint8)
+
+
+class ArchiveTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="atelier-test-"))
+        self.arch = Archive(self.tmp / "archive", reset=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_empty_archive_verifies(self):
+        v = self.arch.verify()
+        self.assertTrue(v["ok"])
+        self.assertEqual(v["plates"], 0)
+        self.assertEqual(v["head"], GENESIS)
+
+    def test_append_and_verify(self):
+        p1, p2 = _plates(5, 1), _plates(4, 2)
+        self.arch.append_batch(p1, [{"period": 0, "label": i, "source": "test"} for i in range(5)])
+        self.arch.append_batch(p2, [{"period": 1, "label": i, "source": "test"} for i in range(4)])
+        v = self.arch.verify()
+        self.assertTrue(v["ok"], v)
+        self.assertEqual(v["plates"], 9)
+        self.assertEqual(v["head"], self.arch.head)
+        self.assertEqual(len(self.arch), 9)
+        np.testing.assert_array_equal(self.arch.plates(), np.concatenate([p1, p2]))
+        np.testing.assert_array_equal(self.arch.periods(), np.array([0] * 5 + [1] * 4))
+
+    def test_chain_links_previous_hash(self):
+        self.arch.append_batch(_plates(2), [{"period": 0}] * 2)
+        entries = self.arch.entries
+        self.assertEqual(entries[0]["prev"], GENESIS)
+        self.assertEqual(entries[1]["prev"], entries[0]["hash"])
+        self.assertNotEqual(entries[0]["hash"], entries[1]["hash"])
+
+    def test_tampered_plate_is_detected(self):
+        self.arch.append_batch(_plates(6), [{"period": 0}] * 6)
+        raw = bytearray((self.arch.root / "plates.bin").read_bytes())
+        raw[3 * PLATE_BYTES + 100] ^= 0xFF  # flip one byte of plate 3
+        (self.arch.root / "plates.bin").write_bytes(bytes(raw))
+        v = self.arch.verify()
+        self.assertFalse(v["ok"])
+        self.assertIn("hash mismatch", v["error"])
+        self.assertEqual(v["plates"], 3)  # caught at the first altered record
+
+    def test_tampered_ledger_is_detected(self):
+        self.arch.append_batch(_plates(3), [{"period": 0, "label": 0}] * 3)
+        ledger = self.arch.root / "ledger.jsonl"
+        text = ledger.read_text().replace('"label":0', '"label":9', 1)
+        ledger.write_text(text)
+        v = self.arch.verify()
+        self.assertFalse(v["ok"])
+        self.assertIn("hash mismatch", v["error"])
+
+    def test_trailing_bytes_are_detected(self):
+        self.arch.append_batch(_plates(2), [{"period": 0}] * 2)
+        with open(self.arch.root / "plates.bin", "ab") as f:
+            f.write(b"\x00" * 10)
+        v = self.arch.verify()
+        self.assertFalse(v["ok"])
+        self.assertIn("trailing bytes", v["error"])
+
+    def test_archive_reopens_and_continues_chain(self):
+        self.arch.append_batch(_plates(2), [{"period": 0}] * 2)
+        head = self.arch.head
+        reopened = Archive(self.arch.root)
+        self.assertEqual(reopened.head, head)
+        self.assertEqual(len(reopened), 2)
+        reopened.append_batch(_plates(2, 9), [{"period": 1}] * 2)
+        opened_again = Archive(self.arch.root)
+        self.assertEqual(opened_again.entries[2]["prev"], head)
+        self.assertTrue(opened_again.verify()["ok"])
+
+    def test_append_validation(self):
+        with self.assertRaises(AssertionError):
+            self.arch.append_batch(_plates(2), [{"period": 0}])  # metas mismatch
+
+
+class DataTests(unittest.TestCase):
+    def test_period_shapes_and_range(self):
+        x = torch.rand(3, 1, 28, 28)
+        for p in range(6):
+            y = apply_period(x, p)
+            self.assertEqual(tuple(y.shape), (3, 1, 28, 28))
+            self.assertGreaterEqual(float(y.min()), 0.0)
+            self.assertLessEqual(float(y.max()), 1.0)
+
+    def test_periods_are_distinct_and_deterministic(self):
+        torch.manual_seed(0)
+        x = torch.rand(4, 1, 28, 28)
+        y0 = apply_period(x, 0)
+        for p in STREAM_PERIODS:
+            yp = apply_period(x, p)
+            self.assertGreater(float((yp - y0).abs().mean()), 0.01, f"period {p} too close to 0")
+        self.assertTrue(torch.equal(apply_period(x, 1), apply_period(x, 1)))
+
+
+class ModelEngineTests(unittest.TestCase):
+    def setUp(self):
+        torch.manual_seed(0)
+        self.eye = Eye()
+        self.hand = Renderer()
+        for p in self.eye.parameters():
+            p.requires_grad_(False)
+        self.device = torch.device("cpu")
+
+    def test_shapes_and_param_counts(self):
+        x = torch.rand(2, 1, 28, 28)
+        z = self.eye(x)
+        self.assertEqual(tuple(z.shape), (2, 96))
+        self.assertEqual(tuple(self.hand(z).shape), (2, 1, 28, 28))
+        self.assertEqual(count_parameters(self.eye), 371456)
+        self.assertEqual(count_parameters(self.hand), 345345)
+
+    def test_training_updates_hand_only(self):
+        eye_before = [p.detach().clone() for p in self.eye.parameters()]
+        hand_before = [p.detach().clone() for p in self.hand.parameters()]
+        images = torch.rand(16, 1, 28, 28)
+        train_schema(self.eye, self.hand, images, epochs=2, batch_size=8, lr=1e-3, seed=1, device=self.device)
+        for b, a in zip(eye_before, self.eye.parameters()):
+            self.assertTrue(torch.equal(b, a.detach()), "Eye must stay frozen")
+        changed = any(not torch.equal(b, a.detach()) for b, a in zip(hand_before, self.hand.parameters()))
+        self.assertTrue(changed, "Hand must be updated")
+
+    def test_evaluation_and_error_shapes(self):
+        images = torch.rand(8, 1, 28, 28)
+        errs = per_plate_errors(self.eye, self.hand, images, batch_size=4)
+        self.assertEqual(tuple(errs.shape), (8,))
+        self.assertTrue(bool((errs >= 0).all()))
+        ev = evaluate_periods(self.eye, self.hand, {0: images, 1: 1.0 - images})
+        self.assertEqual(set(ev.keys()), {0, 1})
+
+    def test_clone_hand_is_independent(self):
+        clone = clone_hand(self.hand)
+        clone_hand_state = clone.state_dict()
+        self.hand(torch.zeros(1, 96))
+        a = clone.state_dict()
+        self.assertTrue(all(torch.equal(a[k], v) for k, v in clone_hand_state.items()))
+
+    def test_period_eye_selects_balanced_per_period(self):
+        tmp = Path(tempfile.mkdtemp(prefix="atelier-sel-"))
+        try:
+            arch = Archive(tmp / "arch", reset=True)
+            arch.append_batch(_plates(6, 1), [{"period": 0}] * 6)
+            arch.append_batch(_plates(6, 2), [{"period": 1}] * 6)
+            idx, errs = select_period_eye(
+                self.eye, self.hand, arch, per_period=2, device=self.device,
+            )
+            self.assertEqual(len(idx), 4)
+            self.assertEqual(len(errs), 12)
+            periods = arch.periods()
+            self.assertEqual(int((periods[idx] == 0).sum()), 2)
+            self.assertEqual(int((periods[idx] == 1).sum()), 2)
+            # with no baselines, surprise = raw error, so the worst-drawn win
+            worst_p0 = np.argsort(-errs[:6])[:2]
+            np.testing.assert_array_equal(np.sort(idx[periods[idx] == 0]), np.sort(worst_p0))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_period_eye_uses_baseline_fall(self):
+        tmp = Path(tempfile.mkdtemp(prefix="atelier-sel-"))
+        try:
+            arch = Archive(tmp / "arch", reset=True)
+            arch.append_batch(_plates(4, 3), [{"period": 0}] * 4)
+            errs = np.array([0.01, 0.5, 0.3, 0.2], dtype=np.float32)
+            # errors on the day each plate was learned (baselines)
+            baseline = np.array([0.01, 0.01, 0.29, 0.19], dtype=np.float32)
+            # falls = now - baseline = [0.0, 0.49, 0.01, 0.01] -> plate 1 fell furthest
+            with mock.patch("atelier.salon.archive_errors", return_value=errs):
+                idx, returned = select_period_eye(
+                    self.eye, self.hand, arch, per_period=1, device=self.device,
+                    baseline_errors=baseline,
+                )
+            self.assertEqual(idx.tolist(), [1])
+            np.testing.assert_allclose(returned, errs)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_random_selector_is_within_bounds_and_unique(self):
+        tmp = Path(tempfile.mkdtemp(prefix="atelier-sel-"))
+        try:
+            arch = Archive(tmp / "arch", reset=True)
+            arch.append_batch(_plates(10), [{"period": 0}] * 10)
+            idx = select_random(arch, 4, seed=5)
+            self.assertEqual(len(idx), 4)
+            self.assertEqual(len(set(idx.tolist())), 4)
+            self.assertTrue(((idx >= 0) & (idx < 10)).all())
+            tensor = plates_to_tensor(arch.plates(), idx, self.device)
+            self.assertEqual(tuple(tensor.shape), (4, 1, 28, 28))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

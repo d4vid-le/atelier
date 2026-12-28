@@ -1,0 +1,1644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATELIER — a room that remembers</title>
+<meta name="description" content="ATELIER: an art-history-first continual learner. The record is the memory; the schema is the learner; seeing is rendering and correcting.">
+<style>
+  :root {
+    --bg: #08090c;
+    --bg-2: #0c0f15;
+    --panel: #0f131a;
+    --ink: #ece6da;
+    --muted: #9a9384;
+    --faint: rgba(236, 230, 218, 0.45);
+    --line: rgba(236, 230, 218, 0.13);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: ui-sans-serif, -apple-system, "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --cyan: #6ee7ff;
+    --amber: #ffb454;
+    --green: #8ef0aa;
+    --violet: #b58cff;
+    --coral: #ff6b7a;
+    --cream: #f2e7cf;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: rgba(255, 180, 84, 0.28); }
+  a { color: inherit; }
+
+  /* ------------------------------------------------------------------ hero */
+  .hero {
+    position: relative;
+    height: 100vh;
+    height: 100svh;
+    min-height: 660px;
+    overflow: hidden;
+    background:
+      radial-gradient(1100px 720px at 52% 42%, #151c2b 0%, #0b0e15 52%, #07080b 100%);
+    border-bottom: 1px solid var(--line);
+  }
+  .stage { position: absolute; inset: 0; }
+  #scene { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #scene:active { cursor: grabbing; }
+
+  .hero-copy {
+    position: absolute; top: 34px; left: 40px; z-index: 5;
+    max-width: 520px; pointer-events: none;
+  }
+  .eyebrow {
+    font-size: 10.5px; letter-spacing: 0.3em; text-transform: uppercase;
+    color: var(--muted); display: flex; align-items: center; gap: 10px;
+  }
+  .eyebrow::before {
+    content: ""; width: 26px; height: 1px; background: var(--amber); display: inline-block;
+  }
+  .hero h1 {
+    margin: 12px 0 8px -3px;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(52px, 7.4vw, 104px);
+    line-height: 0.92;
+    letter-spacing: 0.16em;
+    color: #f4efe4;
+    text-shadow: 0 0 42px rgba(110, 231, 255, 0.14);
+  }
+  .lede {
+    margin: 16px 0 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(15px, 1.35vw, 18.5px);
+    line-height: 1.5;
+    color: #cfc6b3;
+  }
+
+  .controls {
+    position: absolute; top: 34px; right: 32px; z-index: 6;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  .btn {
+    appearance: none; cursor: pointer;
+    font-family: var(--sans); font-size: 12.5px; letter-spacing: 0.05em;
+    color: var(--ink);
+    background: rgba(12, 14, 20, 0.72);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 9px 16px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: border-color .2s, background .2s, color .2s, transform .2s, box-shadow .2s;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: rgba(236, 230, 218, 0.45); transform: translateY(-1px); }
+  .btn.active[data-accent="cyan"] { background: var(--cyan); color: #041018; border-color: transparent; box-shadow: 0 0 26px rgba(110, 231, 255, 0.35); }
+  .btn.active[data-accent="coral"] { background: var(--coral); color: #16060a; border-color: transparent; box-shadow: 0 0 26px rgba(255, 107, 122, 0.32); }
+  .btn.active[data-accent="violet"] { background: var(--violet); color: #0f0722; border-color: transparent; box-shadow: 0 0 26px rgba(181, 140, 255, 0.4); }
+  .btn.ghost { opacity: 0.72; }
+  .btn .lbl-short { display: none; }
+  .controls .rule { width: 44px; height: 1px; background: var(--line); margin: 3px 0; }
+
+  .labels { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+  .node-label {
+    position: absolute; left: 0; top: 0;
+    pointer-events: auto; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 4px 10px 4px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(236, 230, 218, 0.18);
+    background: rgba(8, 10, 14, 0.62);
+    color: #e4ddce;
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+    white-space: nowrap;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: border-color .2s, background .2s;
+    will-change: transform;
+  }
+  .node-label:hover { border-color: rgba(236, 230, 218, 0.55); background: rgba(8, 10, 14, 0.85); }
+  .node-label i {
+    width: 7px; height: 7px; border-radius: 50%; display: inline-block;
+    background: currentColor; box-shadow: 0 0 10px currentColor;
+  }
+  .node-label span { color: #e4ddce; }
+
+  .info-card {
+    position: absolute; left: 40px; bottom: 42px; z-index: 6;
+    width: min(390px, calc(100vw - 80px));
+    padding: 17px 19px 16px;
+    border-radius: 15px;
+    border: 1px solid var(--line);
+    background: rgba(10, 12, 17, 0.8);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: border-color .35s;
+  }
+  .info-card .kicker {
+    font-size: 9.5px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .info-card .kicker b { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); display: inline-block; }
+  .info-card h2 {
+    margin: 7px 0 7px; font-family: var(--serif); font-weight: 500; font-size: 20.5px; line-height: 1.22; letter-spacing: 0.01em; color: #f3eee2;
+  }
+  .info-card p { margin: 0; font-size: 13px; line-height: 1.58; color: #bab2a2; }
+  .info-card code {
+    display: inline-block; margin-top: 10px; font-family: var(--mono); font-size: 10.5px;
+    color: var(--muted); letter-spacing: 0.02em;
+  }
+  .hint {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    z-index: 4; pointer-events: none;
+    font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(236, 230, 218, 0.38);
+    white-space: nowrap;
+  }
+  .scroll-cue {
+    position: absolute; right: 36px; bottom: 42px; z-index: 5;
+    writing-mode: vertical-rl; font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase;
+    color: var(--faint); text-decoration: none; display: flex; align-items: center; gap: 10px;
+  }
+  .scroll-cue::after { content: ""; width: 1px; height: 42px; background: linear-gradient(var(--amber), transparent); }
+
+  /* --------------------------------------------------------------- sections */
+  main { display: block; }
+  section { padding: 104px 28px; border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .section-head { margin-bottom: 46px; }
+  .section-head h2 {
+    margin: 14px 0 12px;
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(32px, 4.2vw, 54px); line-height: 1.06; letter-spacing: -0.005em;
+    color: #f2ede1; max-width: 880px;
+  }
+  .section-head .sub { max-width: 720px; color: #b5ad9d; font-size: 16px; margin: 0; }
+  .kicker {
+    font-size: 10.5px; letter-spacing: 0.28em; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .kicker::before { content: ""; width: 24px; height: 1px; background: currentColor; opacity: 0.7; display: inline-block; }
+  .two-col { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 56px; align-items: start; }
+  .prose p { margin: 0 0 18px; color: #c3bcae; font-size: 15.5px; line-height: 1.72; }
+  .prose p strong { color: #f0ebdf; font-weight: 600; }
+  .prose p em { font-family: var(--serif); font-size: 17px; }
+
+  .beats { list-style: none; margin: 0; padding: 0; counter-reset: beat; }
+  .beats li {
+    counter-increment: beat; position: relative;
+    padding: 20px 0 20px 62px; border-top: 1px solid var(--line);
+  }
+  .beats li:last-child { border-bottom: 1px solid var(--line); }
+  .beats li::before {
+    content: "0" counter(beat);
+    position: absolute; left: 0; top: 18px;
+    font-family: var(--serif); font-size: 26px; color: var(--amber); line-height: 1;
+  }
+  .beats h3 { margin: 0 0 6px; font-family: var(--serif); font-weight: 500; font-size: 19.5px; color: #f0eadc; }
+  .beats p { margin: 0; font-size: 13.8px; color: #a9a292; line-height: 1.62; }
+  .beats p b { color: #ded7c7; font-weight: 600; }
+
+  blockquote.pull {
+    margin: 34px 0 0; padding: 4px 0 4px 24px; border-left: 2px solid var(--amber);
+    font-family: var(--serif); font-style: italic; font-size: clamp(21px, 2.2vw, 27px);
+    line-height: 1.36; color: #ece4d2;
+  }
+  blockquote.pull footer { margin-top: 12px; font-family: var(--sans); font-style: normal; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+
+  /* architecture cards */
+  .parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .part {
+    position: relative; overflow: hidden;
+    padding: 24px 22px 22px; border-radius: 16px;
+    background: linear-gradient(180deg, #10141c 0%, #0c0f15 100%);
+    border: 1px solid var(--line);
+    transition: transform .25s, border-color .25s;
+  }
+  .part:hover { transform: translateY(-3px); border-color: rgba(236, 230, 218, 0.28); }
+  .part::before {
+    content: ""; position: absolute; inset: 0 auto auto 0; width: 100%; height: 2px;
+    background: linear-gradient(90deg, var(--dot), transparent 72%);
+  }
+  .part .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 16px var(--dot); display: inline-block; }
+  .part .role { display: flex; align-items: center; gap: 9px; font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
+  .part h3 { margin: 13px 0 9px; font-family: var(--serif); font-weight: 500; font-size: 23px; letter-spacing: 0.01em; color: #f2ecdf; }
+  .part p { margin: 0 0 14px; font-size: 13.6px; line-height: 1.64; color: #b2ab9b; }
+  .part code { font-family: var(--mono); font-size: 10.5px; color: var(--muted); letter-spacing: 0.01em; }
+  .part .num { position: absolute; right: 18px; top: 14px; font-family: var(--serif); font-size: 32px; color: rgba(236, 230, 218, 0.08); line-height: 1; }
+
+  .loop-block {
+    margin-top: 22px; padding: 24px 26px; border-radius: 16px;
+    border: 1px solid var(--line);
+    background: radial-gradient(700px 240px at 15% 0%, #121a26 0%, #0b0e14 70%);
+  }
+  .loop-block .role { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; display: flex; gap: 8px; align-items: center; }
+  .loop-block pre {
+    margin: 0; font-family: var(--mono); font-size: 12.8px; line-height: 1.85; color: #d8d1c1;
+    white-space: pre-wrap; overflow-x: auto;
+  }
+  .loop-block pre .c { color: var(--cyan); }
+  .loop-block pre .a { color: var(--amber); }
+  .loop-block pre .g { color: var(--green); }
+  .loop-block pre .v { color: var(--violet); }
+  .loop-block pre .m { color: #7f7869; }
+
+  /* teaching */
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 34px; }
+  .step { padding: 22px 20px; border-radius: 16px; border: 1px solid var(--line); background: #0c0f15; position: relative; }
+  .step .n { font-family: var(--serif); font-size: 15px; color: var(--amber); letter-spacing: 0.04em; }
+  .step h3 { margin: 8px 0 8px; font-family: var(--serif); font-weight: 500; font-size: 20px; color: #f0eadd; }
+  .step p { margin: 0; font-size: 13px; line-height: 1.6; color: #a9a292; }
+
+  .table-scroll { overflow-x: auto; margin-top: 30px; border: 1px solid var(--line); border-radius: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.4px; min-width: 620px; }
+  caption { text-align: left; padding: 16px 20px 0; color: var(--muted); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+  th, td { padding: 13px 18px; text-align: left; border-bottom: 1px solid var(--line); }
+  thead th { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: rgba(255,255,255,0.015); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(255, 255, 255, 0.022); }
+  td.name { color: #efe9dc; font-family: var(--serif); font-size: 16.5px; white-space: nowrap; }
+  td .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 9px; box-shadow: 0 0 10px currentColor; background: currentColor; vertical-align: 1px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12.5px; color: #c9c1b1; }
+  th.num { white-space: nowrap; line-height: 1.5; }
+  td.num.bad { color: #ff8d86; }
+  td.num.good { color: #a5efbb; }
+  tr.total td { border-top: 1px solid rgba(236, 230, 218, 0.28); font-weight: 600; color: #f2ecdf; background: rgba(255,255,255,0.025); }
+  tr.total td.num { color: #f2ecdf; }
+
+  /* evidence */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 40px; }
+  .stat { padding: 22px 20px 20px; border-radius: 16px; border: 1px solid var(--line); background: #0c0f15; }
+  .stat .v { font-family: var(--serif); font-size: clamp(30px, 3.4vw, 42px); line-height: 1.05; color: #f4eee1; letter-spacing: -0.01em; }
+  .stat .v small { font-size: 0.46em; color: var(--muted); letter-spacing: 0; font-family: var(--sans); }
+  .stat .l { margin-top: 10px; font-size: 11.5px; line-height: 1.5; color: #a29b8c; }
+  .stat:nth-child(1) .v { color: #ff9c94; }
+  .stat:nth-child(2) .v { color: var(--amber); }
+  .stat:nth-child(3) .v { color: var(--green); }
+  .stat:nth-child(4) .v { color: var(--cyan); }
+
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); background: #f5f0e6; }
+  figcaption { margin-top: 11px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+  figcaption b { color: #d9d1c1; font-weight: 600; }
+  .fig-wide { margin: 34px 0; }
+  .fig-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin: 34px 0; }
+  .fig-triptych { max-width: 760px; margin: 34px auto; }
+
+  .note {
+    margin: 34px 0 0; padding: 24px 26px; border-radius: 16px;
+    border: 1px solid rgba(255, 107, 122, 0.28);
+    background: linear-gradient(180deg, rgba(255, 107, 122, 0.06), rgba(255, 107, 122, 0.015));
+  }
+  .note h3 { margin: 0 0 8px; font-family: var(--serif); font-weight: 500; font-size: 22px; color: #f4e7e0; }
+  .note p { margin: 0; font-size: 14px; line-height: 1.68; color: #beb5a5; }
+  .note p + p { margin-top: 10px; }
+
+  /* end */
+  .end-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 34px; }
+  .end-card { padding: 26px 24px; border-radius: 16px; border: 1px solid var(--line); background: #0c0f15; }
+  .end-card h3 { margin: 0 0 4px; font-family: var(--serif); font-weight: 500; font-size: 23px; color: #f1ebde; }
+  .end-card .tag { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+  .end-card ul { margin: 16px 0 0; padding: 0; list-style: none; }
+  .end-card li { position: relative; padding: 9px 0 9px 20px; font-size: 13.6px; line-height: 1.58; color: #b4ad9d; border-top: 1px solid var(--line); }
+  .end-card li::before { content: ""; position: absolute; left: 2px; top: 16px; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+  .end-card.next li::before { background: var(--green); }
+
+  .finale {
+    margin-top: 54px; text-align: center; padding: 58px 24px 10px;
+  }
+  .finale p {
+    margin: 0 auto; max-width: 860px;
+    font-family: var(--serif); font-style: italic;
+    font-size: clamp(24px, 3.2vw, 40px); line-height: 1.28; color: #f2ecdf;
+  }
+  .finale span { display: block; margin-top: 18px; font-family: var(--sans); font-style: normal; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
+
+  footer.site {
+    padding: 38px 28px 46px; color: var(--muted); font-size: 12.5px;
+  }
+  footer.site .wrap { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; }
+  footer.site a { color: #d7d0c0; text-decoration: none; border-bottom: 1px solid rgba(236,230,218,0.25); padding-bottom: 1px; }
+  footer.site a:hover { border-color: var(--amber); color: #fff; }
+  footer.site .brand { font-family: var(--serif); letter-spacing: 0.2em; font-size: 14px; color: #e8e2d4; }
+
+  .reveal { opacity: 0; transform: translateY(16px); transition: opacity .8s ease, transform .8s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* -------------------------------------------------------------- responsive */
+  @media (max-width: 980px) {
+    .parts { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .two-col { grid-template-columns: 1fr; gap: 36px; }
+    .fig-pair { grid-template-columns: 1fr; }
+    .end-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
+    .hero { min-height: 760px; }
+    .hero-copy { top: 20px; left: 18px; right: 18px; }
+    .hero h1 { font-size: clamp(44px, 13.5vw, 60px); letter-spacing: 0.14em; margin-top: 10px; }
+    .lede { margin-top: 10px; font-size: 14px; }
+    .controls { top: auto; bottom: 264px; left: 12px; right: 12px; flex-direction: row; flex-wrap: nowrap; justify-content: center; align-items: center; gap: 6px; }
+    .controls .rule { display: none; }
+    .btn { padding: 7px 11px; font-size: 11px; letter-spacing: 0.03em; }
+    .btn .lbl-long { display: none; }
+    .btn .lbl-short { display: inline; }
+    .info-card { left: 12px; right: 12px; bottom: 44px; width: auto; padding: 13px 14px 12px; border-radius: 14px; }
+    .info-card h2 { font-size: 17px; margin: 5px 0 5px; }
+    .info-card p { font-size: 11.8px; line-height: 1.52; }
+    .info-card code { margin-top: 7px; font-size: 9.8px; }
+    .hint { display: none; }
+    .scroll-cue { display: none; }
+    .node-label { font-size: 8.5px; letter-spacing: 0.08em; padding: 3px 7px 3px 6px; gap: 5px; }
+    .lede { font-size: 14.5px; }
+    section { padding: 74px 20px; }
+    .parts { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { padding: 16px 14px; }
+    .loop-block { padding: 18px 16px; }
+    .loop-block pre { font-size: 11.2px; }
+    .table-scroll { border-radius: 12px; }
+    th, td { padding: 11px 12px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+
+<!-- ===================================================================== -->
+<!-- HERO: the 3D studio                                                      -->
+<!-- ===================================================================== -->
+<header class="hero" id="top">
+  <div class="stage"><canvas id="scene" aria-label="Interactive 3D model of the ATELIER architecture"></canvas></div>
+
+  <div class="hero-copy">
+    <div class="eyebrow">An architecture for continual learning</div>
+    <h1>ATELIER</h1>
+    <p class="lede">The record is the memory.<br>The schema is the learner.<br>Seeing is rendering and correcting.</p>
+  </div>
+
+  <nav class="controls" aria-label="Studio controls">
+    <button class="btn active" id="btn-loop" data-accent="cyan" type="button"><span class="lbl-long">Run the loop</span><span class="lbl-short">The loop</span></button>
+    <button class="btn" id="btn-forget" data-accent="coral" type="button">✕&nbsp;<span class="lbl-long">After five rooms</span><span class="lbl-short">Five rooms</span></button>
+    <button class="btn" id="btn-salon" data-accent="violet" type="button">☾&nbsp;<span class="lbl-long">One night of Salon</span><span class="lbl-short">Salon</span></button>
+    <span class="rule"></span>
+    <button class="btn ghost" id="btn-view" type="button">↺&nbsp;<span class="lbl-long">View</span></button>
+  </nav>
+
+  <div class="labels" id="labels"></div>
+
+  <div class="info-card" id="info-card" aria-live="polite">
+    <div class="kicker"><b></b><span id="info-kicker">The engine loop</span></div>
+    <h2 id="info-title">Perceive → render → compare → correct → append</h2>
+    <p id="info-body">The Eye looks; the Hand draws; the Connoisseur measures the gap; the Hand is corrected; the plate is appended to the Archive. No epochs. No resets. The record grows; the schema drifts.</p>
+    <code id="info-code">src/atelier/engine.py</code>
+  </div>
+
+  <div class="hint">drag to orbit · scroll to zoom · click a node</div>
+  <a class="scroll-cue" href="#thesis">Scroll — the thesis</a>
+</header>
+
+<main>
+<!-- ===================================================================== -->
+<!-- 01 · THESIS                                                              -->
+<!-- ===================================================================== -->
+<section id="thesis">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">01 · The flaw</div>
+      <h2>Dartmouth cut learning into pieces. Art history never did.</h2>
+      <p class="sub">Why continual learning is still unsolved: the founding sentence treated learning as an <em>aspect</em> that could be described alone. Everything that followed inherited the cut.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="prose reveal">
+        <p><strong>Dartmouth, 1956.</strong> “Every aspect of learning or any other feature of intelligence can in principle be so precisely described that a machine can be made to simulate it.” The method is decomposition: learning is one describable faculty, memory another, language another. A whole subfield called “continual learning” inherited that cut and became <em>learning + a memory problem</em> — two things to be glued together.</p>
+        <p><strong>But memory is learning that stuck.</strong> Plastic change and persisted trace are one event seen at two moments. In the brain the thing that learns is the thing that remembers. Separating them is bookkeeping, and when you build a machine out of the bookkeeping you get dense shared weights where every act of learning is a destructive write.</p>
+        <p><strong>Seeing is where the loop is visible.</strong> A prior — memory — predicts the plate; the mismatch — error — corrects the prior — learning; the fixation is perception. Feedforward CNNs sawed that loop off. A camera cannot forget; we built vision like a camera.</p>
+        <p><strong>Art history already studies <em>this</em> loop.</strong> Gombrich’s <em>making and matching</em>: you never render from scratch; you render the schema and correct it against the motif. Wölfflin, Baxandall’s “period eye”, Crary: seeing is trained, historical. Warburg’s <em>Mnemosyne Atlas</em>: images are external memory that persists across centuries, recurs, is re-read. The archive remembers; the viewer learns.</p>
+        <p><strong>The inversion.</strong> Make the record external, public, permanent; make learning a repeated return to it. The weights don’t have to hold the memory if the record can’t be erased and the eye keeps coming back. The unit of intelligence isn’t the model — it’s the tradition.</p>
+      </div>
+
+      <div class="reveal">
+        <ol class="beats">
+          <li>
+            <h3>The cut</h3>
+            <p>Learning described as an <b>isolated aspect</b> → “continual learning” as learning plus a memory feature.</p>
+          </li>
+          <li>
+            <h3>One event</h3>
+            <p>Plastic change and persisted trace are the same thing. Memory is <b>learning that stuck</b>.</p>
+          </li>
+          <li>
+            <h3>Sight is the loop</h3>
+            <p>Prediction is memory, error is learning, fixation is perception — <b>one circuit</b>. Feedforward nets removed it.</p>
+          </li>
+          <li>
+            <h3>The archive remembers</h3>
+            <p>Schema &amp; correction, the period eye, Warburg’s atlas: <b>the tradition</b> is the continual learner.</p>
+          </li>
+        </ol>
+        <blockquote class="pull">
+          “You can’t solve continual learning by making a better model remember. You solve it by making the record permanent and the eye keep coming back.”
+          <footer>The working hypothesis</footer>
+        </blockquote>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 02 · ARCHITECTURE                                                        -->
+<!-- ===================================================================== -->
+<section id="architecture">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">02 · The architecture</div>
+      <h2>Five parts, one loop, nothing erased.</h2>
+      <p class="sub">Explore the studio above: click any node, run the loop, let the hand forget, then give it one night of Salon. The prototype in this repository implements every part below.</p>
+    </div>
+
+    <div class="parts">
+      <article class="part reveal" style="--dot: var(--cyan)">
+        <span class="num">01</span>
+        <div class="role"><i class="dot"></i>The Eye</div>
+        <h3>Frozen encoder</h3>
+        <p>A conv encoder trained once in the Academy and frozen forever. It turns a 28×28 plate into a 96-dimensional latent. The visual vocabulary never changes; everything downstream is allowed to drift.</p>
+        <code>models.py · Eye · 371,456 params — frozen</code>
+      </article>
+
+      <article class="part reveal" style="--dot: var(--amber)">
+        <span class="num">02</span>
+        <div class="role"><i class="dot"></i>The Hand · Schema</div>
+        <h3>The only plastic thing</h3>
+        <p>In v0 the Hand is the Renderer’s 345,345 weights: bounded, always provisional, allowed to be wrong. Every correction writes here — and in the full design it is a fast-weight associative memory plus low-rank adapters.</p>
+        <code>models.py · Renderer</code>
+      </article>
+
+      <article class="part reveal" style="--dot: var(--cream)">
+        <span class="num">03</span>
+        <div class="role"><i class="dot"></i>The Renderer</div>
+        <h3>Making is mandatory</h3>
+        <p>The schema must <em>draw</em> what it expects — reconstruct the plate from its latent. The loss is pixel error, never a label. Classification hides what you forgot; a drawing exposes it.</p>
+        <code>models.py · Renderer.forward</code>
+      </article>
+
+      <article class="part reveal" style="--dot: var(--coral)">
+        <span class="num">04</span>
+        <div class="role"><i class="dot"></i>The Connoisseur</div>
+        <h3>Error, and nothing else</h3>
+        <p>Compares the drawing with the plate: mean squared pixel error. Its verdict drives the correction back to the Hand and triggers the plate’s append to the Archive. No labels. No external reward.</p>
+        <code>engine.py · per_plate_errors</code>
+      </article>
+
+      <article class="part reveal" style="--dot: var(--green)">
+        <span class="num">05</span>
+        <div class="role"><i class="dot"></i>The Archive · Mnemosyne</div>
+        <h3>Append-only, hash-chained</h3>
+        <p>Every plate the learner ever sees, written as raw bytes to <code>plates.bin</code>; every record’s SHA-256 includes the previous hash. Never edited, never deleted. A one-byte tamper is caught at record 1.</p>
+        <code>archive.py · Archive · 30,000 plates · 23.5 MB</code>
+      </article>
+
+      <article class="part reveal" style="--dot: var(--violet)">
+        <span class="num">06</span>
+        <div class="role"><i class="dot"></i>The Period Eye &amp; the Salon</div>
+        <h3>Attention, then re-study</h3>
+        <p>The Period Eye measures how far each plate has <em>fallen</em> — error now minus error the day it was learned — and pulls the worst-fallen plates of every room. The Salon is one correction pass over them: the same step as the stream.</p>
+        <code>salon.py · select_period_eye → engine.py · train_schema</code>
+      </article>
+    </div>
+
+    <div class="loop-block reveal">
+      <div class="role"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);display:inline-block"></i>The engine · one loop · no training phase</div>
+<pre><span class="m">observe</span> x
+  z  ← <span class="c">Eye</span>(x)                     <span class="m"># frozen: look</span>
+  x̂  ← <span class="a">Hand</span>(z)                   <span class="m"># plastic: draw the guess</span>
+  e  ← ‖x − x̂‖²                   <span class="m"># the Connoisseur: compare</span>
+  <span class="g">Archive.append</span>(x)           <span class="m"># non-destructive write — hash-chained</span>
+  <span class="a">Hand.correct</span>(e)               <span class="m"># bounded, plastic write — the only thing that drifts</span>
+  <span class="v">PeriodEye</span>.schedule(z, e)       <span class="m"># where to look next</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 03 · TEACHING                                                            -->
+<!-- ===================================================================== -->
+<section id="teaching">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">03 · How it’s taught</div>
+      <h2>An academy, five rooms, and a nightly Salon.</h2>
+      <p class="sub">Fashion-MNIST (60,000 garments, 10 classes) re-hung as six visual conventions of the same 5,000 recurring garments. Held-out set: 500 plates per convention.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step reveal">
+        <div class="n">I</div>
+        <h3>The Academy</h3>
+        <p>One static moment. Eye and base Renderer study 30,000 upright plates for 5 epochs. Then the Eye is frozen forever — the visual vocabulary is won and never rewritten.</p>
+      </div>
+      <div class="step reveal">
+        <div class="n">II</div>
+        <h3>The five rooms</h3>
+        <p>Each convention arrives as a stream. Every plate is appended to the Archive <em>before</em> it is studied. The Hand is corrected on the room for 8 epochs — and it overwrites.</p>
+      </div>
+      <div class="step reveal">
+        <div class="n">III</div>
+        <h3>The Salon</h3>
+        <p>After each room, the Period Eye looks at every archived plate, ranks by how far it has fallen, pulls the top 400 per room, and the Hand re-studies them for one pass.</p>
+      </div>
+      <div class="step reveal">
+        <div class="n">IV</div>
+        <h3>The recovery night</h3>
+        <p>Start from the fully forgotten naive state and hold six Salon passes (random revisit as control). Watch closed-book error come back from the Archive alone.</p>
+      </div>
+    </div>
+
+    <div class="table-scroll reveal">
+      <table>
+        <caption>The exhibition · six visual conventions, same recurring garments</caption>
+        <thead>
+          <tr><th>#</th><th>Period</th><th>Convention</th><th class="num">When<br>learned</th><th class="num">Naive<br>after 5 rooms</th><th class="num">Atelier<br>stream + Salons</th><th class="num">Recovery<br>after Salon</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--muted)">0</td>
+            <td class="name"><span class="swatch" style="color:#6b7280"></span>The Academy</td>
+            <td>upright, clean — studied once</td>
+            <td class="num">0.0091</td><td class="num bad">0.0417</td><td class="num">0.0169</td><td class="num">0.0123</td>
+          </tr>
+          <tr>
+            <td style="color:var(--muted)">1</td>
+            <td class="name"><span class="swatch" style="color:#d95d39"></span>Mannerism</td>
+            <td>tilted +28°</td>
+            <td class="num">0.0054</td><td class="num bad">0.0336</td><td class="num">0.0124</td><td class="num">0.0085</td>
+          </tr>
+          <tr>
+            <td style="color:var(--muted)">2</td>
+            <td class="name"><span class="swatch" style="color:#d9a53a"></span>Counter-Mannerism</td>
+            <td>tilted −28°</td>
+            <td class="num">0.0053</td><td class="num bad">0.0361</td><td class="num">0.0128</td><td class="num">0.0084</td>
+          </tr>
+          <tr>
+            <td style="color:var(--muted)">3</td>
+            <td class="name"><span class="swatch" style="color:#4f9d69"></span>The Close-Up</td>
+            <td>centre 16×16 crop, enlarged 1.75×</td>
+            <td class="num">0.0051</td><td class="num bad">0.0251</td><td class="num">0.0110</td><td class="num">0.0084</td>
+          </tr>
+          <tr>
+            <td style="color:var(--muted)">4</td>
+            <td class="name"><span class="swatch" style="color:#3a7ca5"></span>The Mosaic</td>
+            <td>coarsened to 4×4 tiles</td>
+            <td class="num">0.0001</td><td class="num bad">0.0121</td><td class="num">0.0046</td><td class="num">0.0021</td>
+          </tr>
+          <tr>
+            <td style="color:var(--muted)">5</td>
+            <td class="name"><span class="swatch" style="color:#8f5bd6"></span>The Negative</td>
+            <td>tones inverted</td>
+            <td class="num">0.0114</td><td class="num">0.0114</td><td class="num">0.0151</td><td class="num">0.0164</td>
+          </tr>
+          <tr class="total">
+            <td></td>
+            <td class="name">Mean, old rooms 0–4</td>
+            <td>the price of drift</td>
+            <td class="num">0.0050</td><td class="num bad">0.0297</td><td class="num good">0.0115</td><td class="num good">0.0079</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 04 · EVIDENCE                                                            -->
+<!-- ===================================================================== -->
+<section id="evidence">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">04 · The evidence</div>
+      <h2>Forgetting is a maintenance cost, not a loss.</h2>
+      <p class="sub">Closed-book rendering MSE on held-out plates (lower is better). Closed-book means the Hand alone — no archive lookup. One full run takes ~17 seconds on an Apple M5 Pro.</p>
+    </div>
+
+    <div class="stats reveal">
+      <div class="stat"><div class="v">5.9×</div><div class="l">worse on old rooms after five rooms with one shared hand and no archive (0.0050 → 0.0297)</div></div>
+      <div class="stat"><div class="v">0.0115</div><div class="l">Atelier closed-book error on old rooms — 74% of the naive forgetting gap avoided by the stream + Salons</div></div>
+      <div class="stat"><div class="v">88%</div><div class="l">of the gap recovered from the fully forgotten state after one night of Salon (0.0297 → 0.0079)</div></div>
+      <div class="stat"><div class="v">30,000</div><div class="l">plates in the append-only SHA-256 archive · <b style="color:#a5efbb">chain verified</b> · one-byte tamper caught</div></div>
+    </div>
+
+    <figure class="fig-triptych reveal">
+      <img src="./assets/fig_triptych.png" alt="Triptych: one sneaker in six conventions — the plate, as learned, after the five rooms, after one night of Salon" loading="lazy">
+      <figcaption><b>The triptych.</b> One held-out sneaker, the same object in all six conventions. From left: the archived plate; how the Hand drew it when its room was learned; how the same Hand draws it after five rooms (closed-book — it has drifted, and room 2 now looks like the newest hand); after one night of Salon, re-studied from the Archive alone. On the easel in the studio: Counter-Mannerism, error 0.0502 → 0.0056.</figcaption>
+    </figure>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_forgetting.png" alt="Closed-book error through the five rooms for the naive arm and the atelier arm" loading="lazy">
+      <figcaption><b>The five rooms.</b> Left: a single shared hand with no archive. Each new room drags every old line upward — room 0 goes from 0.0091 to 0.0417. Right: the same stream with the Archive and a Salon after every room; the lines stay near the floor. (Log scale.)</figcaption>
+    </figure>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_recovery.png" alt="Recovery curves over six Salon passes, Period Eye versus random revisit" loading="lazy">
+      <figcaption><b>One night of Salon.</b> Starting from the fully forgotten naive state. Left: the Period Eye (surprise-ranked) and uniform random revisit, same budget of 1,800 plates per pass. Right: every room recovers under the Period Eye. Both strategies recover nearly everything; random is slightly ahead (see the negative result below).</figcaption>
+    </figure>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_scorecard.png" alt="The report card bar chart" loading="lazy">
+      <figcaption><b>The report card.</b> Mean closed-book error on old rooms 0–4: when learned (floor), naive after five rooms, Atelier stream + Salons, and Recovery after one more night from the forgotten state.</figcaption>
+    </figure>
+
+    <div class="note reveal">
+      <h3>An honest negative result: surprise is not enough</h3>
+      <p>The Period Eye’s surprise-ranked selection — plates that fell furthest, per room — <b>did not beat uniform random revisit</b> in the recovery night: after pass 1, 0.0133 vs. 0.0105; after six passes, 0.0079 vs. 0.0073. Chasing the worst-fallen plates over-samples outliers; random revisit covers each room’s distribution more evenly. Softmax-weighted surprise and 50/50 mixes narrowed the gap but never beat stratified random.</p>
+      <p>At this scale the Salon’s power comes from <b>the archive plus the revisit loop, not from clever selection</b>. Diversity-aware attention is the next thing to build — and in art history, too, the canon is not just the worst-drawn pictures.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 05 · END IN MIND                                                         -->
+<!-- ===================================================================== -->
+<section id="end">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">05 · The end in mind</div>
+      <h2>The Long Studio: one continuous life, no resets.</h2>
+      <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="prose reveal">
+        <p>A camera is pointed at a room. Then the room changes, the camera moves, the world changes. Days pass. No retrain, no rollback, no task boundary. Only the loop: <em>look → draw → compare → correct → append</em>.</p>
+        <p>At the end, every plate ever seen is still in the Archive — hash-chained from day 0, verifiably never edited. The schema has drifted a million times. Nothing is lost. Ask it to draw the first week’s window closed-book and it comes back rough, drawn in its current hand. Turn it loose on the Archive for a night and the window returns.</p>
+        <p><strong>That is what “solved” looks like:</strong> zero loss, not zero forgetting. Memory is non-destructively held; closed-book retention is a maintenance cost; re-visiting restores it. Open-book protocol, closed-book protocol, measured.
+      </div>
+      <div class="reveal">
+        <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
+          <div class="end-card">
+            <div class="tag">In v0 — shipped, runnable in 17 s</div>
+            <h3>The prototype</h3>
+            <ul>
+              <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
+              <li>Append-only archive: 30,000 plates, SHA-256 chain, tamper-tested</li>
+              <li>Five conventions + Academy; naive, Atelier and recovery arms</li>
+              <li>Period Eye selection vs. random revisit, reported honestly</li>
+              <li>Catalogue figures, report.json, and this 3D page</li>
+            </ul>
+          </div>
+          <div class="end-card next">
+            <div class="tag">Next — the road to the Long Studio</div>
+            <h3>What is still missing</h3>
+            <ul>
+              <li>Split Hand from Renderer: fast-weight associative memory + adapters on a frozen canvas</li>
+              <li>Real conventions: drawings, photographs, styles across historical periods; larger plates</li>
+              <li>Open-book protocol at test time vs. closed-book, side by side</li>
+              <li>Diversity-aware Period Eye; active gaze during the stream</li>
+              <li>Weeks of uninterrupted experience, not epochs</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="finale reveal">
+      <p>“You can’t solve continual learning by making a better model remember. You solve it by making the record permanent and the eye keep coming back.”</p>
+      <span>The Atelier · the record is the memory · the schema is the learner</span>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v0.1.0 &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div>
+      <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
+      &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>
+      &nbsp;·&nbsp; <a href="#top">Back to the studio ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ====================================================================== */
+/* renderer / scene / camera                                               */
+/* ====================================================================== */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x080a0f, 0.02);
+
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 140);
+const HOME_POS = new THREE.Vector3(0.6, 5.9, 17.6);
+const HOME_TGT = new THREE.Vector3(0.15, 2.45, 0.25);
+camera.position.copy(HOME_POS);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME_TGT);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.minDistance = 7.5;
+controls.maxDistance = 30;
+controls.minPolarAngle = Math.PI * 0.15;
+controls.maxPolarAngle = Math.PI * 0.492;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.3;
+controls.update();
+
+function getHomePos() {
+  const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+  return aspect < 0.82 ? new THREE.Vector3(0.2, 6.9, 24.0) : HOME_POS.clone();
+}
+
+/* lights */
+scene.add(new THREE.HemisphereLight(0xbcd2ff, 0x1b1410, 1.0));
+const key = new THREE.DirectionalLight(0xffe7c8, 2.6);
+key.position.set(6, 13, 10);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x7fa9ff, 1.7);
+rim.position.set(-10, 7, -7);
+scene.add(rim);
+scene.add(new THREE.AmbientLight(0x50607a, 0.55));
+
+const mkPoint = (color, intensity, dist, pos) => {
+  const l = new THREE.PointLight(color, intensity, dist, 1.8);
+  l.position.copy(pos);
+  scene.add(l);
+  return l;
+};
+mkPoint(0x6ee7ff, 10, 9, new THREE.Vector3(-6.2, 2.8, 2.2));
+mkPoint(0xffb454, 10, 8, new THREE.Vector3(-1.5, 2.6, 3.2));
+mkPoint(0xff6b7a, 6, 7, new THREE.Vector3(0.9, 5.0, 1.2));
+mkPoint(0x8ef0aa, 7, 8, new THREE.Vector3(6.2, 2.6, -0.8));
+mkPoint(0xb58cff, 6, 8, new THREE.Vector3(3.4, 5.4, -0.8));
+
+/* ====================================================================== */
+/* helpers                                                                 */
+/* ====================================================================== */
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.22, 'rgba(255,255,255,0.42)');
+  grad.addColorStop(0.55, 'rgba(255,255,255,0.09)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const GLOW = makeGlowTexture();
+
+function addGlow(parent, color, size = 3.4, opacity = 0.5, pos = [0, 0, 0]) {
+  const mat = new THREE.SpriteMaterial({ map: GLOW, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  const s = new THREE.Sprite(mat);
+  s.scale.setScalar(size);
+  s.position.set(pos[0], pos[1], pos[2]);
+  parent.add(s);
+  return s;
+}
+
+const pickables = [];
+function addPickable(obj, id) {
+  obj.userData.node = id;
+  pickables.push(obj);
+}
+
+/* procedural grayscale "plates" for the archive wall */
+function makePlateTexture(seed) {
+  const S = 56;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  let s = (seed * 2654435761) >>> 0;
+  const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  g.fillStyle = '#04050a';
+  g.fillRect(0, 0, S, S);
+  const v = 170 + Math.floor(rnd() * 70);
+  g.fillStyle = `rgb(${v},${v},${v})`;
+  g.beginPath();
+  g.ellipse(S / 2 + (rnd() - 0.5) * 9, S / 2 + (rnd() - 0.5) * 7, 11 + rnd() * 9, 15 + rnd() * 8, (rnd() - 0.5) * 1.3, 0, Math.PI * 2);
+  g.fill();
+  const n = 2 + Math.floor(rnd() * 3);
+  for (let i = 0; i < n; i++) {
+    const w = 6 + rnd() * 10, h = 6 + rnd() * 10;
+    const wv = 185 + Math.floor(rnd() * 65);
+    g.fillStyle = `rgba(${wv},${wv},${wv},${0.4 + rnd() * 0.45})`;
+    g.fillRect(4 + rnd() * (S - 8 - w), 4 + rnd() * (S - 8 - h), w, h);
+  }
+  /* coarse mosaic downsample, then nearest-filtered upscale = plate look */
+  const c2 = document.createElement('canvas');
+  c2.width = c2.height = 14;
+  const g2 = c2.getContext('2d');
+  g2.imageSmoothingEnabled = true;
+  g2.drawImage(c, 0, 0, 14, 14);
+  const tex = new THREE.CanvasTexture(c2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearFilter;
+  return tex;
+}
+const plateTextures = Array.from({ length: 12 }, (_, i) => makePlateTexture(i + 3));
+
+const texLoader = new THREE.TextureLoader();
+function loadTex(url) {
+  const t = texLoader.load(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const easelTextures = {
+  learned: loadTex('./assets/sample_as_learned.png'),
+  forgotten: loadTex('./assets/sample_forgotten.png'),
+  restored: loadTex('./assets/sample_restored.png'),
+};
+
+function makeBeam(from, to, color, opacity = 0.06, width = 1.0) {
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length();
+  const geo = new THREE.ConeGeometry(width, len, 28, 1, true);
+  geo.translate(0, -len / 2, 0);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(from);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
+  scene.add(mesh);
+  return mesh;
+}
+
+function makePath(points, color, opacity, closed = false, radius = 0.018) {
+  const curve = new THREE.CatmullRomCurve3(points, closed, 'catmullrom', 0.5);
+  const geo = new THREE.TubeGeometry(curve, 240, radius, 6, closed);
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = new THREE.Mesh(geo, mat);
+  scene.add(mesh);
+  return { curve, mat, mesh };
+}
+
+/* ====================================================================== */
+/* floor                                                                   */
+/* ====================================================================== */
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(17, 96),
+  new THREE.MeshStandardMaterial({ color: 0x0c0f16, roughness: 0.55, metalness: 0.55 })
+);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+for (const r of [3.4, 6.4, 9.6, 12.8]) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(r, r + 0.025, 128),
+    new THREE.MeshBasicMaterial({ color: 0x3a4860, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.012;
+  scene.add(ring);
+}
+const grid = new THREE.GridHelper(34, 68, 0x2b3548, 0x141a25);
+grid.position.y = 0.008;
+grid.material.transparent = true;
+grid.material.opacity = 0.32;
+scene.add(grid);
+
+/* ====================================================================== */
+/* the nodes                                                               */
+/* ====================================================================== */
+
+/* ---- THE EYE ---------------------------------------------------------- */
+const eyeGrp = new THREE.Group();
+eyeGrp.position.set(-6.5, 2.6, 1.4);
+eyeGrp.lookAt(new THREE.Vector3(0.3, 2.5, 2.6));
+scene.add(eyeGrp);
+
+const eyeRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.88, 0.085, 18, 72),
+  new THREE.MeshStandardMaterial({ color: 0x6ee7ff, emissive: 0x1a8cad, emissiveIntensity: 1.5, metalness: 0.75, roughness: 0.22 })
+);
+eyeGrp.add(eyeRing);
+const eyeGlass = new THREE.Mesh(
+  new THREE.TorusGeometry(0.6, 0.028, 10, 64),
+  new THREE.MeshStandardMaterial({ color: 0xd7f7ff, emissive: 0x6ee7ff, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.2, transparent: true, opacity: 0.8 })
+);
+eyeGlass.position.z = 0.12;
+eyeGrp.add(eyeGlass);
+const eyeIris = new THREE.Mesh(
+  new THREE.SphereGeometry(0.47, 28, 28),
+  new THREE.MeshStandardMaterial({ color: 0x0c2c38, emissive: 0x2ec9ee, emissiveIntensity: 1.5, metalness: 0.45, roughness: 0.18 })
+);
+eyeIris.position.z = 0.05;
+eyeGrp.add(eyeIris);
+const eyePupil = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 20), new THREE.MeshBasicMaterial({ color: 0x02060b }));
+eyePupil.position.z = 0.4;
+eyeGrp.add(eyePupil);
+addGlow(eyeGrp, 0x6ee7ff, 4.8, 0.5);
+[eyeRing, eyeIris, eyePupil, eyeGlass].forEach(m => addPickable(m, 'eye'));
+
+/* ---- THE HAND / SCHEMA ------------------------------------------------ */
+const handGrp = new THREE.Group();
+handGrp.position.set(-1.7, 2.35, 2.5);
+scene.add(handGrp);
+
+const handCore = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(0.86, 0),
+  new THREE.MeshStandardMaterial({ color: 0xffb454, emissive: 0x9a4d06, emissiveIntensity: 1.0, flatShading: true, metalness: 0.5, roughness: 0.28 })
+);
+handGrp.add(handCore);
+const handWire = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(0.92, 0),
+  new THREE.MeshBasicMaterial({ color: 0xffe1b0, wireframe: true, transparent: true, opacity: 0.3 })
+);
+handGrp.add(handWire);
+
+const handRings = [];
+for (let i = 0; i < 3; i++) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.15 + i * 0.1, 0.022, 8, 80),
+    new THREE.MeshStandardMaterial({ color: 0xffb454, emissive: 0xff9a2e, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3, transparent: true, opacity: 0.85 })
+  );
+  ring.rotation.set(Math.PI / 2 + i * 0.55, i * 0.7, i * 0.35);
+  handGrp.add(ring);
+  handRings.push(ring);
+}
+const handCubes = [];
+for (let i = 0; i < 4; i++) {
+  const cube = new THREE.Mesh(
+    new THREE.BoxGeometry(0.17, 0.17, 0.17),
+    new THREE.MeshStandardMaterial({ color: 0xffd79a, emissive: 0xffb454, emissiveIntensity: 1.0, metalness: 0.4, roughness: 0.3 })
+  );
+  handGrp.add(cube);
+  handCubes.push(cube);
+}
+addGlow(handGrp, 0xffb454, 4.6, 0.44);
+[handCore, handWire].forEach(m => addPickable(m, 'hand'));
+
+/* ---- THE RENDERER (easel) -------------------------------------------- */
+const easelGrp = new THREE.Group();
+easelGrp.position.set(2.75, 0, 3.15);
+easelGrp.rotation.y = -0.32;
+scene.add(easelGrp);
+
+const woodMat = new THREE.MeshStandardMaterial({ color: 0xd4c6ac, metalness: 0.15, roughness: 0.68 });
+const FW = 1.72, FT = 0.075, CY = 2.2;
+for (const sx of [-0.68, 0.68]) {
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 3.2, 0.07), woodMat);
+  leg.position.set(sx, 1.6, -0.06);
+  easelGrp.add(leg);
+}
+const cross = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.07, 0.07), woodMat);
+cross.position.set(0, 3.16, -0.06);
+easelGrp.add(cross);
+const tray = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.3), woodMat);
+tray.position.set(0, 1.24, 0.1);
+easelGrp.add(tray);
+
+const frameMat = new THREE.MeshStandardMaterial({ color: 0xe9dfc8, metalness: 0.25, roughness: 0.45, emissive: 0x4a3b22, emissiveIntensity: 0.22 });
+const frameBars = [
+  [FW + FT * 2, FT, 0, CY + FW / 2 + FT / 2],
+  [FW + FT * 2, FT, 0, CY - FW / 2 - FT / 2],
+  [FT, FW, -(FW / 2 + FT / 2), CY],
+  [FT, FW, FW / 2 + FT / 2, CY],
+];
+for (const [w, h, x, y] of frameBars) {
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), frameMat);
+  bar.position.set(x, y, 0.02);
+  easelGrp.add(bar);
+}
+const canvasMat = new THREE.MeshBasicMaterial({ map: easelTextures.learned, toneMapped: false });
+const easelCanvas = new THREE.Mesh(new THREE.PlaneGeometry(FW, FW), canvasMat);
+easelCanvas.position.set(0, CY, 0.035);
+easelGrp.add(easelCanvas);
+
+const easelTintMat = new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const easelTint = new THREE.Mesh(new THREE.PlaneGeometry(FW, FW), easelTintMat);
+easelTint.position.set(0, CY, 0.045);
+easelGrp.add(easelTint);
+addGlow(easelGrp, 0xffe8c0, 3.4, 0.16, [0, CY, 0]);
+easelGrp.traverse(o => { if (o.isMesh && o !== easelTint) addPickable(o, 'renderer'); });
+
+/* ---- THE CONNOISSEUR -------------------------------------------------- */
+const conGrp = new THREE.Group();
+conGrp.position.set(0.9, 5.0, 0.7);
+scene.add(conGrp);
+
+const conCore = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.45, 0),
+  new THREE.MeshStandardMaterial({ color: 0xff6b7a, emissive: 0xa82436, emissiveIntensity: 1.15, flatShading: true, metalness: 0.45, roughness: 0.25 })
+);
+conGrp.add(conCore);
+const conRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.78, 0.022, 8, 72),
+  new THREE.MeshStandardMaterial({ color: 0xff9aa5, emissive: 0xff6b7a, emissiveIntensity: 0.8, metalness: 0.5, roughness: 0.3 })
+);
+conRing.rotation.x = Math.PI / 2.2;
+conGrp.add(conRing);
+const conDots = [];
+for (const col of [0x6ee7ff, 0xffb454]) {
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 }));
+  conGrp.add(d);
+  conDots.push(d);
+}
+addGlow(conGrp, 0xff6b7a, 3.3, 0.44);
+[conCore, conRing].forEach(m => addPickable(m, 'connoisseur'));
+
+/* ---- THE ARCHIVE (Mnemosyne) ----------------------------------------- */
+const archGrp = new THREE.Group();
+archGrp.position.set(6.7, 2.75, -1.6);
+archGrp.lookAt(new THREE.Vector3(0.4, 2.7, 1.6));
+scene.add(archGrp);
+
+const slab = new THREE.Mesh(
+  new THREE.BoxGeometry(3.34, 5.24, 0.14),
+  new THREE.MeshStandardMaterial({ color: 0x0e131a, metalness: 0.6, roughness: 0.45 })
+);
+slab.position.z = -0.06;
+archGrp.add(slab);
+const edgeMat = new THREE.MeshBasicMaterial({ color: 0x2f6a4a, toneMapped: false });
+const slabEdges = [
+  [3.42, 0.035, 0, 2.62], [3.42, 0.035, 0, -2.62],
+  [0.035, 5.24, -1.71, 0], [0.035, 5.24, 1.71, 0],
+];
+for (const [w, h, x, y] of slabEdges) {
+  const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.06), edgeMat);
+  e.position.set(x, y, 0.02);
+  archGrp.add(e);
+}
+
+const A_COLS = 5, A_ROWS = 8, PW = 0.48, PGAP = 0.1, PDX = PW + PGAP, PDY = PW + PGAP;
+const archivePlates = [];
+for (let r = 0; r < A_ROWS; r++) {
+  for (let c = 0; c < A_COLS; c++) {
+    const idx = r * A_COLS + c;
+    const mat = new THREE.MeshBasicMaterial({
+      map: plateTextures[(r * 5 + c * 7 + r * c * 3) % plateTextures.length],
+      transparent: true, opacity: 0.2, toneMapped: false, side: THREE.DoubleSide,
+    });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(PW, PW), mat);
+    p.position.set((c - (A_COLS - 1) / 2) * PDX, 0.2 + (r - (A_ROWS - 1) / 2) * PDY, 0.04);
+    p.userData.lit = 0.2;
+    archGrp.add(p);
+    archivePlates.push(p);
+    addPickable(p, 'archive');
+  }
+}
+const chainRings = [];
+for (let i = 0; i < 13; i++) {
+  const t = new THREE.Mesh(
+    new THREE.TorusGeometry(0.085, 0.024, 8, 24),
+    new THREE.MeshStandardMaterial({ color: 0x8ef0aa, emissive: 0x2b7a4a, emissiveIntensity: 1.2, metalness: 0.5, roughness: 0.3 })
+  );
+  t.position.set((i - 6) * 0.22, -2.43, 0.06);
+  t.rotation.y = (Math.PI / 2) * (i % 2);
+  archGrp.add(t);
+  chainRings.push(t);
+}
+addGlow(archGrp, 0x8ef0aa, 6.0, 0.28, [0, 0.1, -0.1]);
+
+/* ---- THE PERIOD EYE --------------------------------------------------- */
+const periodGrp = new THREE.Group();
+periodGrp.position.set(3.4, 5.45, -1.3);
+periodGrp.lookAt(new THREE.Vector3(6.4, 2.9, -1.6));
+scene.add(periodGrp);
+
+const peShell = new THREE.Mesh(
+  new THREE.SphereGeometry(0.5, 24, 18),
+  new THREE.MeshBasicMaterial({ color: 0xd9c6ff, wireframe: true, transparent: true, opacity: 0.5 })
+);
+peShell.scale.set(1.35, 0.72, 0.6);
+periodGrp.add(peShell);
+const peIris = new THREE.Mesh(
+  new THREE.SphereGeometry(0.24, 20, 20),
+  new THREE.MeshStandardMaterial({ color: 0x2a1750, emissive: 0xb58cff, emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.2 })
+);
+peIris.position.z = 0.12;
+periodGrp.add(peIris);
+const peRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.8, 0.02, 8, 64),
+  new THREE.MeshBasicMaterial({ color: 0xb58cff, transparent: true, opacity: 0.5 })
+);
+peRing.rotation.x = Math.PI / 2.3;
+periodGrp.add(peRing);
+addGlow(periodGrp, 0xb58cff, 4.0, 0.5);
+[peShell, peIris, peRing].forEach(m => addPickable(m, 'periodEye'));
+
+/* ---- beams (gaze + searchlight) -------------------------------------- */
+const eyeBeam = makeBeam(new THREE.Vector3(-5.9, 2.62, 1.75), new THREE.Vector3(-2.0, 2.38, 2.5), 0x6ee7ff, 0.05, 0.8);
+const peBeam = makeBeam(new THREE.Vector3(3.42, 5.45, -1.3), new THREE.Vector3(6.55, 2.9, -1.5), 0xb58cff, 0.045, 1.05);
+
+/* ====================================================================== */
+/* paths + beads                                                           */
+/* ====================================================================== */
+const loopPath = makePath([
+  new THREE.Vector3(-5.9, 2.75, 1.85),
+  new THREE.Vector3(-3.9, 3.2, 2.5),
+  new THREE.Vector3(-1.7, 2.55, 2.55),
+  new THREE.Vector3(0.35, 2.6, 2.95),
+  new THREE.Vector3(2.3, 2.35, 3.35),
+  new THREE.Vector3(2.3, 3.9, 1.9),
+  new THREE.Vector3(0.9, 5.1, 0.75),
+  new THREE.Vector3(-1.4, 4.75, 1.3),
+  new THREE.Vector3(-4.7, 3.95, 1.35),
+], 0x8fe3ff, 0.15, true, 0.017);
+
+const corrPath = makePath([
+  new THREE.Vector3(0.8, 4.8, 0.85),
+  new THREE.Vector3(0.05, 4.4, 1.65),
+  new THREE.Vector3(-0.95, 3.65, 2.3),
+  new THREE.Vector3(-1.65, 2.95, 2.5),
+], 0xffb454, 0.26, false, 0.017);
+
+const appendPath = makePath([
+  new THREE.Vector3(2.95, 1.4, 3.2),
+  new THREE.Vector3(4.35, 0.75, 3.35),
+  new THREE.Vector3(5.9, 0.8, 1.9),
+  new THREE.Vector3(6.55, 1.15, 0.25),
+  new THREE.Vector3(6.72, 2.85, -1.45),
+], 0x8ef0aa, 0.2, false, 0.017);
+
+const salonPath = makePath([
+  new THREE.Vector3(6.2, 3.2, -1.3),
+  new THREE.Vector3(5.1, 4.55, -1.35),
+  new THREE.Vector3(3.4, 5.45, -1.3),
+  new THREE.Vector3(1.85, 4.85, 0.3),
+  new THREE.Vector3(-0.25, 3.65, 2.0),
+  new THREE.Vector3(-1.55, 2.68, 2.5),
+], 0xb58cff, 0.12, false, 0.017);
+
+function makeBeads(curve, count, color, size, shape = 'octa') {
+  const beads = [];
+  for (let i = 0; i < count; i++) {
+    let mesh;
+    if (shape === 'plate') {
+      const mat = new THREE.MeshBasicMaterial({ map: plateTextures[(i * 5 + 1) % plateTextures.length], side: THREE.DoubleSide, toneMapped: false, transparent: true, opacity: 0.95 });
+      mesh = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.9, size * 1.9), mat);
+    } else {
+      mesh = new THREE.Mesh(new THREE.OctahedronGeometry(size, 0), new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity: 0.95 }));
+    }
+    scene.add(mesh);
+    beads.push(mesh);
+  }
+  return beads;
+}
+const loopBeads = makeBeads(loopPath.curve, 16, 0x9fe9ff, 0.075);
+const corrBeads = makeBeads(corrPath.curve, 5, 0xffc169, 0.07);
+const appendBeads = makeBeads(appendPath.curve, 5, 0xffffff, 0.11, 'plate');
+const salonBeads = makeBeads(salonPath.curve, 9, 0xd2b8ff, 0.07);
+
+/* ====================================================================== */
+/* labels + info card                                                      */
+/* ====================================================================== */
+const LABELS = [
+  { id: 'eye', text: 'The Eye', color: '#6ee7ff', pos: new THREE.Vector3(-6.5, 3.95, 1.4) },
+  { id: 'hand', text: 'The Hand', color: '#ffb454', pos: new THREE.Vector3(-1.7, 3.75, 2.5) },
+  { id: 'renderer', text: 'The Renderer', color: '#f2e7cf', pos: new THREE.Vector3(2.75, 3.72, 3.15) },
+  { id: 'connoisseur', text: 'The Connoisseur', color: '#ff6b7a', pos: new THREE.Vector3(0.9, 5.95, 0.7) },
+  { id: 'archive', text: 'The Archive', color: '#8ef0aa', pos: new THREE.Vector3(6.4, 0.1, 0.15) },
+  { id: 'periodEye', text: 'The Period Eye', color: '#b58cff', pos: new THREE.Vector3(3.4, 6.52, -1.3) },
+];
+const labelLayer = document.getElementById('labels');
+const labelEls = {};
+for (const l of LABELS) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'node-label';
+  el.innerHTML = `<i style="color:${l.color}"></i><span>${l.text}</span>`;
+  el.addEventListener('click', () => showNode(l.id));
+  labelLayer.appendChild(el);
+  labelEls[l.id] = el;
+}
+
+const infoKicker = document.getElementById('info-kicker');
+const infoTitle = document.getElementById('info-title');
+const infoBody = document.getElementById('info-body');
+const infoCode = document.getElementById('info-code');
+const infoCard = document.getElementById('info-card');
+
+const INFO = {
+  default: {
+    kicker: 'The engine loop', color: '#ffb454',
+    title: 'Perceive → render → compare → correct → append',
+    body: 'The Eye looks; the Hand draws; the Connoisseur measures the gap; the Hand is corrected; the plate is appended to the Archive. No epochs. No resets. The record grows; the schema drifts.',
+    code: 'src/atelier/engine.py',
+  },
+  eye: {
+    kicker: 'The Eye · frozen encoder', color: '#6ee7ff',
+    title: 'A vocabulary that never changes',
+    body: 'A small conv encoder trained once in the Academy and frozen forever. It turns a 28×28 plate into a 96-dimensional latent. The visual vocabulary is won once; everything downstream is allowed to drift.',
+    code: 'src/atelier/models.py · Eye · 371,456 params — frozen',
+  },
+  hand: {
+    kicker: 'The Hand · plastic schema', color: '#ffb454',
+    title: 'The only thing that learns — and drifts',
+    body: 'In v0 the Hand is the Renderer’s 345,345 weights: bounded, always provisional, allowed to be wrong. Every correction writes here. In the full design it becomes a fast-weight associative memory plus low-rank adapters on a frozen canvas.',
+    code: 'src/atelier/models.py · Renderer',
+  },
+  renderer: {
+    kicker: 'The Renderer · making is mandatory', color: '#f2e7cf',
+    title: 'It has to draw what it remembers',
+    body: 'The schema must reconstruct the plate from its latent — pixel error is the loss, never a label. Classification hides what you forgot; a drawing exposes it. On the easel: the held-out sneaker in Counter-Mannerism.',
+    code: 'src/atelier/models.py · Renderer.forward',
+  },
+  connoisseur: {
+    kicker: 'The Connoisseur · error', color: '#ff6b7a',
+    title: 'Compare the drawing with the plate',
+    body: 'Mean squared pixel error between drawing and plate. Its verdict drives the correction back to the Hand and triggers the plate’s append to the Archive. No labels. No external reward.',
+    code: 'src/atelier/engine.py · per_plate_errors',
+  },
+  archive: {
+    kicker: 'The Archive · Mnemosyne', color: '#8ef0aa',
+    title: 'Append-only. Hash-chained. Never edited.',
+    body: 'Every plate ever seen, written as raw bytes — 30,000 plates, 23.5 MB — with a SHA-256 ledger where each record includes the previous hash. verify() recomputes the whole chain; a one-byte tamper is caught at record 1. The record is the memory.',
+    code: 'src/atelier/archive.py · Archive · chain verified',
+  },
+  periodEye: {
+    kicker: 'The Period Eye · attention', color: '#b58cff',
+    title: 'Plates that have fallen furthest',
+    body: 'It looks at every archived plate and measures the fall: error now minus error on the day it was learned. Then it pulls the worst-fallen plates of every room for the Salon. In this run it did not beat random revisit — coverage matters more than surprise.',
+    code: 'src/atelier/salon.py · select_period_eye',
+  },
+  salon: {
+    kicker: 'The Salon · re-study', color: '#b58cff',
+    title: 'One night of re-study',
+    body: 'One correction pass over plates pulled from the Archive — the same engine step as the stream. From the fully forgotten state, one night closes 88% of the memory gap. The record never changed; the eye just came back.',
+    code: 'src/atelier/engine.py · train_schema',
+  },
+};
+
+function showInfo(entry) {
+  infoKicker.textContent = entry.kicker;
+  infoTitle.textContent = entry.title;
+  infoBody.textContent = entry.body;
+  infoCode.textContent = entry.code;
+  infoCard.style.borderColor = entry.color + '55';
+  infoCard.querySelector('.kicker b').style.background = entry.color;
+  infoCard.querySelector('.kicker b').style.boxShadow = `0 0 10px ${entry.color}`;
+}
+function showNode(id) {
+  showInfo(INFO[id] || INFO.default);
+  state.highlight = id;
+  state.highlightUntil = elapsed + 1.6;
+}
+
+const MODE_INFO = {
+  loop: INFO.default,
+  forgotten: {
+    kicker: 'Act II · closed-book', color: '#ff6b7a',
+    title: 'After five rooms — the hand has drifted',
+    body: 'One shared hand, no archive: each new room overwrites the last. Error on old rooms 0–4 rises from 0.0050 when learned to 0.0297 — 5.9× worse. It now draws every old room in the newest hand. The Archive is untouched.',
+    code: 'results/report.json · naive_final_mean_old',
+  },
+  salon: {
+    kicker: 'Act III · the Salon', color: '#b58cff',
+    title: 'One night of Salon',
+    body: 'The Period Eye pulls plates that fell furthest from the Archive; the Hand re-studies them. On the easel: the Counter-Mannerism sneaker, closed-book error 0.0502 → 0.0056 after re-study. The record never changed.',
+    code: 'results/report.json · recovery',
+  },
+  after: {
+    kicker: 'After the Salon', color: '#8ef0aa',
+    title: 'The archive remembers for it',
+    body: 'Six Salon passes — 1,800 archived plates each — close 88% of the gap from the fully forgotten state: 0.0297 → 0.0079. Forgetting became a maintenance cost, not a loss.',
+    code: 'results/report.json · recovery_period_eye',
+  },
+};
+
+/* ====================================================================== */
+/* state + modes                                                           */
+/* ====================================================================== */
+const state = {
+  mode: 'loop',            // 'loop' | 'forgotten' | 'salon'
+  salonStart: -1,
+  salonRestored: false,
+  canvasKey: 'learned',
+  litCount: 15,
+  litTimer: 0,
+  pulse: 0,
+  conPulse: 0,
+  highlight: null,
+  highlightUntil: 0,
+  autoRotate: true,
+  userMoved: false,
+};
+controls.addEventListener('start', () => { state.userMoved = true; camAnim = null; });
+const bgTarget = { value: 0x080a0f };
+
+const btnLoop = document.getElementById('btn-loop');
+const btnForget = document.getElementById('btn-forget');
+const btnSalon = document.getElementById('btn-salon');
+const btnView = document.getElementById('btn-view');
+
+function setActive(btn) {
+  for (const b of [btnLoop, btnForget, btnSalon]) b.classList.toggle('active', b === btn);
+}
+function setCanvas(key) {
+  state.canvasKey = key;
+  canvasMat.map = easelTextures[key];
+  canvasMat.needsUpdate = true;
+}
+function setMode(mode) {
+  state.mode = mode;
+  if (mode === 'loop') {
+    setActive(btnLoop);
+    setCanvas('learned');
+    showInfo(INFO.default);
+    state.salonStart = -1;
+  } else if (mode === 'forgotten') {
+    setActive(btnForget);
+    setCanvas('forgotten');
+    state.salonStart = -1;
+    state.pulse = 0.75;
+    state.conPulse = 1.0;
+    easelTintMat.opacity = 0.35;
+    showInfo(MODE_INFO.forgotten);
+  } else if (mode === 'salon') {
+    setActive(btnSalon);
+    setCanvas('forgotten');
+    state.litCount = archivePlates.length;
+    state.salonStart = elapsed;
+    state.salonRestored = false;
+    state.pulse = 0.6;
+    easelTintMat.opacity = 0.22;
+    showInfo(MODE_INFO.salon);
+    // pull the camera gently toward the archive side? keep orbit free.
+  }
+}
+btnLoop.addEventListener('click', () => setMode('loop'));
+btnForget.addEventListener('click', () => setMode('forgotten'));
+btnSalon.addEventListener('click', () => setMode('salon'));
+
+/* camera home animation for the View button */
+let camAnim = null;
+btnView.addEventListener('click', () => {
+  state.userMoved = false;
+  camAnim = { t: 0, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), toPos: getHomePos() };
+});
+
+/* ====================================================================== */
+/* picking                                                                 */
+/* ====================================================================== */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let downX = 0, downY = 0;
+canvas.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+canvas.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+  const r = canvas.getBoundingClientRect();
+  ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(pickables, false);
+  if (hits.length) {
+    showNode(hits[0].object.userData.node);
+  }
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') setMode('loop');
+});
+
+/* ====================================================================== */
+/* animation                                                               */
+/* ====================================================================== */
+const clock = new THREE.Clock();
+let elapsed = 0;
+let salonEase = 0; // 0..1 salon intensity
+let restoredFlash = 0;
+const tmpV = new THREE.Vector3();
+const tmpColor = new THREE.Color();
+
+function placeBeads(beads, curve, t, speed, visible = true, scalePulse = 0) {
+  const n = beads.length;
+  for (let i = 0; i < n; i++) {
+    const b = beads[i];
+    b.visible = visible;
+    if (!visible) continue;
+    const u = (((t * speed + i / n) % 1) + 1) % 1;
+    curve.getPointAt(u, tmpV);
+    b.position.copy(tmpV);
+    if (scalePulse) b.scale.setScalar(1 + scalePulse * Math.sin(elapsed * 3 + i));
+    if (b.geometry.type === 'PlaneGeometry') {
+      b.lookAt(camera.position);
+      b.rotateZ(Math.sin(elapsed * 0.8 + i) * 0.28);
+    } else {
+      b.rotation.y += 0.02;
+      b.rotation.x += 0.015;
+    }
+  }
+}
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+  const t = elapsed;
+
+  /* ---- salon sequence ---- */
+  if (state.mode === 'salon' && state.salonStart >= 0) {
+    const st = t - state.salonStart;
+    if (st > 2.5 && !state.salonRestored) {
+      state.salonRestored = true;
+      setCanvas('restored');
+      state.pulse = 1.0;
+      state.conPulse = 0.7;
+      restoredFlash = 1.0;
+      showInfo(MODE_INFO.salon);
+    }
+    if (st > 8.5) {
+      state.mode = 'loop';
+      setActive(btnLoop);
+      showInfo(MODE_INFO.after);
+    }
+  }
+  const salonOn = state.mode === 'salon';
+  salonEase += ((salonOn ? 1 : 0) - salonEase) * Math.min(1, dt * 3.2);
+
+  /* ---- beads ---- */
+  const speedBoost = 1 + salonEase * 4.2;
+  placeBeads(loopBeads, loopPath.curve, t, 0.05, true, 0.12);
+  placeBeads(corrBeads, corrPath.curve, t, 0.17, true, 0.1);
+  placeBeads(appendBeads, appendPath.curve, t, 0.055, true, 0);
+  placeBeads(salonBeads, salonPath.curve, t, 0.035 * speedBoost, true, salonOn ? 0.3 : 0.08);
+
+  /* path brightness */
+  loopPath.mat.opacity = 0.15 + 0.05 * Math.sin(t * 1.3);
+  corrPath.mat.opacity = 0.24 + 0.07 * Math.sin(t * 2.1);
+  appendPath.mat.opacity = 0.19 + 0.04 * Math.sin(t * 1.7);
+  salonPath.mat.opacity = 0.1 + salonEase * 0.42;
+
+  /* ---- archive plates ---- */
+  if (state.mode === 'loop' && t > 0.1) {
+    state.litTimer += dt;
+    if (state.litCount < archivePlates.length && state.litTimer > 0.55) {
+      state.litTimer = 0;
+      state.litCount += 1;
+    }
+  }
+  const waveT = salonOn ? (t - state.salonStart) : -1;
+  for (let i = 0; i < archivePlates.length; i++) {
+    const p = archivePlates[i];
+    let target = i < state.litCount ? 0.92 : 0.16;
+    if (state.mode === 'forgotten') target = i >= archivePlates.length - 6 ? 0.9 : 0.14;
+    if (state.mode === 'salon' || state.mode === 'loop') {
+      if (!(state.mode === 'loop' && i >= state.litCount)) target = 0.92;
+    }
+    p.userData.lit += (target - p.userData.lit) * Math.min(1, dt * 5.5);
+    let flash = 0;
+    if (waveT >= 0) {
+      const d = waveT - 0.25 - (i / archivePlates.length) * 2.3;
+      flash = Math.exp(-(d * d) / 0.045);
+    }
+    tmpColor.setRGB(1, 1, 1).lerp(new THREE.Color(0xb58cff), Math.min(1, flash * 1.1));
+    p.material.color.copy(tmpColor);
+    p.material.opacity = Math.min(1, p.userData.lit + flash * 0.25);
+    const s = 1 + flash * 0.26;
+    p.scale.set(s, s, 1);
+  }
+  for (let i = 0; i < chainRings.length; i++) {
+    const c = chainRings[i];
+    const glow = 0.9 + 0.5 * Math.sin(t * 2.4 - i * 0.55);
+    c.material.emissiveIntensity = 0.8 + glow * 0.55;
+  }
+
+  /* ---- node animation ---- */
+  eyeRing.rotation.z += dt * 0.35;
+  eyeGlass.rotation.z -= dt * 0.5;
+  eyePupil.scale.setScalar(1 + 0.08 * Math.sin(t * 2.2));
+
+  state.pulse *= Math.exp(-dt * 2.6);
+  state.conPulse *= Math.exp(-dt * 2.8);
+  const hp = 1 + state.pulse * 0.22 + 0.035 * Math.sin(t * 2.1);
+  handGrp.scale.setScalar(hp);
+  handCore.rotation.y += dt * 0.28;
+  handCore.rotation.x += dt * 0.1;
+  handWire.rotation.y -= dt * 0.2;
+  handWire.rotation.x += dt * 0.09;
+  handCore.material.emissiveIntensity = 1.0 + state.pulse * 1.8;
+  handRings.forEach((r, i) => { r.rotation.z += dt * (0.22 + i * 0.09) * (i % 2 ? -1 : 1); });
+  handCubes.forEach((c, i) => {
+    const a = t * 0.9 + i * (Math.PI / 2);
+    c.position.set(Math.cos(a) * 1.28, Math.sin(a * 1.3 + i) * 0.45, Math.sin(a) * 0.72);
+    c.rotation.x += dt * 1.1; c.rotation.y += dt * 0.8;
+  });
+
+  conCore.rotation.y -= dt * 0.6;
+  conCore.rotation.x += dt * 0.25;
+  conRing.rotation.z += dt * 0.35;
+  const cPulse = 1 + state.conPulse * 0.35 + 0.05 * Math.sin(t * 3.1);
+  conCore.scale.setScalar(cPulse);
+  conCore.material.emissiveIntensity = 1.15 + state.conPulse * 1.6;
+  conDots.forEach((d, i) => {
+    const a = t * 1.35 + i * Math.PI;
+    d.position.set(Math.cos(a) * 0.95, Math.sin(a * 0.8 + i) * 0.34, Math.sin(a) * 0.6);
+  });
+
+  periodGrp.rotation.z = 0.1 * Math.sin(t * 0.7);
+  peRing.rotation.z += dt * 0.3;
+  peIris.scale.setScalar(1 + 0.1 * Math.sin(t * 2.6) + salonEase * 0.35);
+
+  /* beams */
+  eyeBeam.material.opacity = 0.045 + 0.02 * Math.sin(t * 1.9);
+  peBeam.material.opacity = 0.04 + salonEase * (0.16 + 0.07 * Math.sin(t * 9.0));
+  peBeam.scale.setScalar(1 + 0.1 * Math.sin(t * 7.0) * salonEase);
+
+  /* easel feedback */
+  easelTintMat.opacity = Math.max(0, easelTintMat.opacity - dt * 0.55);
+  restoredFlash = Math.max(0, restoredFlash - dt * 1.5);
+  easelTintMat.color.setRGB(1, 1, 1).lerp(new THREE.Color(0xff4d4d), 1 - restoredFlash);
+  if (restoredFlash > 0.02) easelTintMat.opacity = Math.max(easelTintMat.opacity, restoredFlash * 0.5 * 0 + restoredFlash * 0.35);
+  const es = 1 + (state.pulse * 0.025) + 0.004 * Math.sin(t * 1.8);
+  easelGrp.scale.setScalar(es);
+
+  /* periodic gentle correction pulse while looping */
+  if (state.mode === 'loop' && Math.sin(t * 2.1) > 0.999) state.pulse = Math.max(state.pulse, 0.35);
+
+  /* ---- camera home animation ---- */
+  if (camAnim) {
+    camAnim.t += dt;
+    const k = Math.min(1, camAnim.t / 0.9);
+    const e = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+    controls.target.lerpVectors(camAnim.fromTgt, HOME_TGT, e);
+    if (k >= 1) camAnim = null;
+  }
+  controls.update();
+
+  /* ---- labels follow 3D anchors (clamped to stay readable) ---- */
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  for (const l of LABELS) {
+    const el = labelEls[l.id];
+    tmpV.copy(l.pos).project(camera);
+    const visible = tmpV.z < 1 && tmpV.z > -1;
+    el.style.opacity = visible ? '1' : '0';
+    const lw = el.offsetWidth || 96, lh = el.offsetHeight || 22;
+    const x = Math.min(W - lw / 2 - 6, Math.max(lw / 2 + 6, (tmpV.x * 0.5 + 0.5) * W));
+    const y = Math.min(H - 6, Math.max(lh + 6, (-tmpV.y * 0.5 + 0.5) * H));
+    el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    el.style.borderColor = state.highlight === l.id && elapsed < state.highlightUntil
+      ? l.color : '';
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+/* ====================================================================== */
+/* sizing + reveal                                                         */
+/* ====================================================================== */
+function resize() {
+  const w = canvas.clientWidth || 1;
+  const h = canvas.clientHeight || 1;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (!state.userMoved && !camAnim) camera.position.copy(getHomePos());
+  controls.update();
+}
+window.addEventListener('resize', resize);
+resize();
+
+const io = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* small hook for inspection from the console */
+window.__atelier = {
+  project(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return [Math.round((v.x * 0.5 + 0.5) * canvas.clientWidth), Math.round((-v.y * 0.5 + 0.5) * canvas.clientHeight)];
+  },
+};
+
+setMode('loop');
+tick();
+</script>
+</body>
+</html>

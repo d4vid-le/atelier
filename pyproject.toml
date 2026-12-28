@@ -1,0 +1,25 @@
+[project]
+name = "atelier"
+version = "0.1.0"
+description = "ATELIER - an art-history-first continual learner: an append-only archive, a plastic schema, and a nightly Salon."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "David Le" }]
+dependencies = [
+    "torch>=2.4",
+    "torchvision>=0.19",
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+    "pillow>=10.0",
+]
+
+[project.scripts]
+atelier-run = "atelier.run:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

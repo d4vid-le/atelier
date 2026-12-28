@@ -103,10 +103,11 @@ python -m atelier.curator      # step 2a: curated interleaved replay pools (~7 m
 python -m atelier.protocol     # step 2b: open-book vs closed-book + partial cues (~1 min)
 python -m atelier.horizon      # step 2c: 14-room Long Exhibition + recovery by horizon (~2 min)
 python -m atelier.assoc        # step 3: the Associative Hand on partial cues (~2 min)
-python -m unittest discover -s tests -v   # 24 tests
+python -m atelier.readout      # step 4: retrieval-aware readout + held-out completion (~2 min)
+python -m unittest discover -s tests -v   # 27 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
 
 ---
 
@@ -309,6 +310,48 @@ Step 2b's clearest failure was partial cues. v1 gives the Hand a memory: a fast-
 
 ---
 
+## Step 4 — retrieval-aware readout & held-out completion (v1.1)
+
+*Command:* `python -m atelier.readout` (5 seeds, ~2 min) → [`results/readout/`](results/readout/)
+
+Step 3's wall was 23% exact recall from a missing half. Step 4 asks whether that is a limit of the memory or of the **readout** — and whether the completion Hand generalises to plates that are **not** in the archive. Same 600 archived probes and same cues; v1 Renderer 0.0062 ± 0.0002.
+
+<p align="center"><img src="results/readout/fig_readout.png" alt="Step 4: readout rerank on archived probes and held-out completion MSE" width="920"></p>
+
+**A · Archived probes — exact recall (top-1, 600 probes, 30,000 candidates)**
+
+| Readout | hole 8×8 | hole 16×16 | lower half |
+|---|---:|---:|---:|
+| v1 · MLP completion → latent NN | 97.2% ± 0.3 | 58.9% ± 1.5 | 23.0% ± 2.7 |
+| MLP top-32 → **Renderer** rerank (visible pixels) | 99.4% ± 0.1 | 89.5% ± 0.9 | 62.9% ± 2.0 |
+| MLP top-32 → **archived-pixel** rerank | 99.5% ± 0.1 | 90.6% ± 0.7 | 64.1% ± 1.9 |
+| **Masked pixel NN over the archive** (no learned memory) | **100.0%** | **100.0%** | **100.0%** |
+| Hopfield softmax cleanup (3 steps, fixed temperature) | 97.2% ± 0.3 | 58.9% ± 1.5 | 23.0% ± 2.7 |
+
+**B · Held-out plates (never in the archive) — completion MSE, old rooms 0–4**
+
+| Cue | render cue latent (v0) | **completion MLP (v1)** | intact plate | nearest archived plate (look-up) |
+|---|---:|---:|---:|---:|
+| hole 8×8 | 0.0361 ± 0.0010 | **0.0077 ± 0.0002** | 0.0062 ± 0.0002 | 0.0150 |
+| hole 16×16 | 0.1146 ± 0.0015 | **0.0124 ± 0.0002** | 0.0062 ± 0.0002 | 0.0185 |
+| lower half | 0.1239 ± 0.0020 | **0.0205 ± 0.0005** | 0.0062 ± 0.0002 | 0.0254 |
+
+- **The 23% wall was a readout problem, not a memory limit.** Reranking just 32 MLP candidates by visible pixels lifts exact recall to **99.4% / 89.5% / 62.9%** with Renderer verification and 99.5% / 90.6% / 64.1% with archived pixels — matching the MLP's recall@32 (99.5 / 90.6 / 64.1). The Renderer is as good as the raw archive as a verifier.
+- **The honest baseline is blunter still:** direct **masked pixel NN** over the archive is 100% for every cue. If the plate is in the record and you can search it, a half-plate cue is enough. The learned memory was never needed for *archived* exact recall; it is needed for plates that are unseen.
+- **Hopfield cleanup does not help.** Distance-based softmax cleanup (3 steps, fixed temperature) reproduces the hard nearest neighbour exactly (97.2 / 58.9 / 23.0) — no gain from iteration.
+- **Held-out plates: the completion Hand generalises.** On plates never in the archive, MLP completion cuts MSE **4.7× / 9.2× / 6.0×** vs v0 and beats open-book nearest-archive look-up (which cannot return an unseen plate). An 8×8 hole completes to **0.0077** — only 0.0015 above the intact plate's rendering error.
+
+### Step-4 verdict
+
+| Question | Answer |
+|---|---|
+| Was 23% half-cue recall a memory limit? | **No — a readout limit.** Rerank top-32 → 63–91%; masked pixel NN over the archive → 100%. |
+| Does iterative Hopfield cleanup help? | **No** — identical to hard NN (same 97.2 / 58.9 / 23.0). |
+| Does the completion Hand work on unseen plates? | **Yes** — 0.0077 / 0.0124 / 0.0205 vs 0.036 / 0.115 / 0.124 for v0, and better than archive look-up. |
+| Where does that leave the project? | Archived exact recall is a solved readout exercise (masked lookup = 100%). The open frontier is generalisation at scale: new plates in old styles, real visual cultures, larger plates. |
+
+---
+
 ## Repository map
 
 ```
@@ -331,15 +374,17 @@ atelier/
 │   ├── curator.py             ← step 2a: curated interleaved replay pools
 │   ├── protocol.py            ← step 2b: open-book vs closed-book, archived probes + cues
 │   ├── horizon.py             ← step 2c: 14-room Long Exhibition, recovery by horizon
-│   └── assoc.py               ← step 3: associative Hand (fast weights + completion MLP)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, ...)
+│   ├── assoc.py               ← step 3: associative Hand (fast weights + completion MLP)
+│   └── readout.py             ← step 4: retrieval-aware readout + held-out completion
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
 │   ├── curator/               ← step 2a: report.json, summary.csv, fig_curator.png
 │   ├── protocol/              ← step 2b: report.json, summary.csv, fig_protocol.png
 │   ├── horizon/               ← step 2c: report.json, summary.csv, fig_horizon.png
-│   └── assoc/                 ← step 3: report.json, summary.csv, fig_assoc.png
+│   ├── assoc/                 ← step 3: report.json, summary.csv, fig_assoc.png
+│   └── readout/               ← step 4: report.json, summary.csv, fig_readout.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -347,9 +392,8 @@ atelier/
 
 ## Roadmap
 
-- **Half-cue exact recall (v1.1).** Step 3 lifted half-cue recall from 0.2% to 23.0% and cut completion MSE 7×, but exact recall from a missing half is still low. Next: retrieval-aware or iterative Hopfield-style readout over the stored patterns, larger latents, and a stronger completion Hand.
+- **Generalise beyond 28×28 (v1.2).** Step 4 showed exact recall of archived plates is a readout problem (100% with masked lookup) and that the completion Hand generalises to held-out plates. Next: new plates in old styles, real visual cultures (drawings, photographs, styles across historical periods), larger plates, and a Renderer that scales.
 - **Retention at what cost.** Full archive interleaved beats a 2,000-plate reservoir by 0.0004 MSE for 15× the memory (Step 2a). Study archive compression / motif prototypes and when the zero-loss guarantee is worth its bytes.
-- **Real conventions.** Replace synthetic transforms with actual visual cultures: drawings, photographs, styles across historical periods; larger plates than 28×28.
 - **Open-book at test time, matched.** Step 2b measured retrieval on archived probes; next, retrieval-augmented rendering for held-out plates and open-book vs closed-book side by side in the stream.
 - **Attention after coverage.** Surprise and k-center both lost to random replay; try spatial/feature-cluster coverage and active gaze during the stream — against a random-replay control at matched compute.
 - **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the hash chain growing and the schema drifting.

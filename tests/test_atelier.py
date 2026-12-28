@@ -307,5 +307,40 @@ class AssocTests(unittest.TestCase):
         self.assertLess(float(np.abs(W - W_true).max()), 0.05)
 
 
+class ReadoutTests(unittest.TestCase):
+    def test_occlusion_masks(self):
+        from atelier.readout import occlusion_mask
+        x = torch.ones(2, 1, 28, 28)
+        m = occlusion_mask(x, "hole8")
+        self.assertEqual(float(m[:, :, 10:18, 10:18].sum()), 0.0)
+        self.assertEqual(float(m[0, 0].sum()), 28 * 28 - 64)
+        h = occlusion_mask(x, "half")
+        self.assertEqual(float(h[:, :, 14:].sum()), 0.0)
+        self.assertEqual(float(h[:, :, :14].sum()), 2 * 14 * 28)
+
+    def test_masked_pixel_nn_finds_exact_plate(self):
+        from atelier.readout import masked_pixel_nn, occlusion_mask
+        torch.manual_seed(0)
+        arch = torch.rand(40, 1, 28, 28)
+        mask = occlusion_mask(arch[:1], "half")
+        pidx = np.array([3, 17, 29])
+        cues = arch[pidx] * mask
+        got = masked_pixel_nn(cues, arch, mask, torch.device("cpu"))
+        np.testing.assert_array_equal(got, pidx)
+
+    def test_topk_latent_and_hopfield(self):
+        from atelier.readout import hopfield_cleanup, topk_latent
+        torch.manual_seed(0)
+        Z = torch.randn(50, 12).numpy().astype(np.float32)
+        zq = Z[[4, 11]] + 0.01 * torch.randn(2, 12).numpy().astype(np.float32)
+        cands = topk_latent(zq, Z, k=5)
+        self.assertEqual(cands[:, 0].tolist(), [4, 11])
+        self.assertEqual(cands.shape, (2, 5))
+        with mock.patch("atelier.readout.HOPFIELD_STEPS", 3):
+            idx = hopfield_cleanup(Z[[4, 11]], Z, steps=3)
+        self.assertEqual(idx.shape, (2,))
+        self.assertTrue(((idx >= 0) & (idx < 50)).all())
+
+
 if __name__ == "__main__":
     unittest.main()

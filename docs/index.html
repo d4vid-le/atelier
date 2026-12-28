@@ -836,12 +836,73 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 07 · END IN MIND                                                         -->
+<!-- 07 · STEP 4 — READOUT & HELD-OUT COMPLETION                              -->
+<!-- ===================================================================== -->
+<section id="step4">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">07 · Step 4 — retrieval-aware readout (v1.1)</div>
+      <h2>Exact when open. General when unseen.</h2>
+      <p class="sub">Step 3’s wall was 23% exact recall from a missing half. Step 4 asks whether that is a limit of the memory or of the <em>readout</em> — and whether the completion Hand generalises to plates that are not in the archive. Same 600 archived probes and same cues; v1 Renderer 0.0062 ± 0.0002. <code>python -m atelier.readout</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_readout.png" alt="Step 4: readout rerank on archived probes and held-out completion MSE" loading="lazy">
+      <figcaption><b>Readout vs. generalisation.</b> Left: exact recall of archived plates from cues — re-ranking 32 MLP candidates by visible pixels lifts recall to 99% / 90% / 63%, and masked pixel lookup over the archive is 100%. Right: on held-out plates never in the archive, the completion MLP generalises (0.008 / 0.012 / 0.021 vs 0.036 / 0.115 / 0.124 for v0); nearest-archive look-up cannot return an unseen plate.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>A · Archived probes — exact recall (top-1, 600 probes, 30,000 candidates, 5 seeds)</caption>
+        <thead>
+          <tr><th>Readout</th><th class="num">hole 8×8</th><th class="num">hole 16×16</th><th class="num">lower half</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">v1 · MLP completion → latent NN</td><td class="num">97.2% ± 0.3</td><td class="num">58.9% ± 1.5</td><td class="num">23.0% ± 2.7</td></tr>
+          <tr><td class="name">MLP top-32 → Renderer rerank</td><td class="num">99.4% ± 0.1</td><td class="num">89.5% ± 0.9</td><td class="num">62.9% ± 2.0</td></tr>
+          <tr><td class="name">MLP top-32 → archived-pixel rerank</td><td class="num">99.5% ± 0.1</td><td class="num">90.6% ± 0.7</td><td class="num">64.1% ± 1.9</td></tr>
+          <tr><td class="name">Masked pixel NN over the archive (no memory)</td><td class="num good">100.0%</td><td class="num good">100.0%</td><td class="num good">100.0%</td></tr>
+          <tr><td class="name">Hopfield softmax cleanup (3 steps)</td><td class="num">97.2% ± 0.3</td><td class="num">58.9% ± 1.5</td><td class="num">23.0% ± 2.7</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-scroll reveal" style="margin-top:16px">
+      <table class="validation-table">
+        <caption>B · Held-out plates (never in the archive) — completion MSE, old rooms 0–4, 5 seeds</caption>
+        <thead>
+          <tr><th>Cue</th><th class="num">render cue (v0)</th><th class="num">completion MLP (v1)</th><th class="num">intact plate</th><th class="num">nearest archived</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">hole 8×8</td><td class="num">0.0361 ± 0.0010</td><td class="num good">0.0077 ± 0.0002</td><td class="num">0.0062 ± 0.0002</td><td class="num">0.0150</td></tr>
+          <tr><td class="name">hole 16×16</td><td class="num">0.1146 ± 0.0015</td><td class="num good">0.0124 ± 0.0002</td><td class="num">0.0062 ± 0.0002</td><td class="num">0.0185</td></tr>
+          <tr><td class="name">lower half</td><td class="num">0.1239 ± 0.0020</td><td class="num good">0.0205 ± 0.0005</td><td class="num">0.0062 ± 0.0002</td><td class="num">0.0254</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>The 23% wall was a readout problem, not a memory limit.</b> Re-ranking 32 MLP candidates by visible pixels lifts exact recall to <b>99.4% / 89.5% / 62.9%</b> (Renderer verification) and 99.5% / 90.6% / 64.1% (archived pixels) — exactly the MLP’s recall@32. The Renderer verifies as well as the raw archive.</li>
+      <li><b>The honest baseline is blunter still.</b> Direct <b>masked pixel NN</b> over the archive is 100% for every cue: if the plate is in the record and you can search it, a half-plate cue is enough. The learned memory is not needed for <em>archived</em> exact recall — it is needed when the plate is unseen.</li>
+      <li><b>Hopfield cleanup does not help.</b> Distance-based softmax cleanup (3 steps, fixed temperature) reproduces hard nearest-neighbour exactly — no gain from iteration.</li>
+      <li><b>Held-out plates: the completion Hand generalises.</b> MLP completion cuts MSE <b>4.7× / 9.2× / 6.0×</b> vs v0 on plates never in the archive and beats open-book nearest-archive look-up. An 8×8 hole completes to 0.0077 — only 0.0015 above the intact rendering error.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-4 verdict</h3>
+      <p><b style="color:#a5efbb">Solved as a readout exercise:</b> the half-cue wall falls to re-ranking (63–91%) and to masked archive search (100%). <b>Solved as a generalisation claim:</b> the completion Hand lifts unseen plates from 0.036 / 0.115 / 0.124 to 0.008 / 0.012 / 0.021, beating archive look-up. <b>Not needed:</b> iterative Hopfield cleanup — identical to hard NN.</p>
+      <p><b>Where that leaves the project:</b> exact recall from archived plates is no longer the frontier — the frontier is generalisation at scale: new plates in old styles, real visual cultures (drawings, photographs, styles across periods), larger plates, and a Renderer that scales.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 08 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">07 · The end in mind</div>
+      <div class="kicker">08 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -864,6 +925,7 @@
               <li>Step 1: 5 seeds × 8 arms vs. oracle, EWC and reservoir replay — negative result included</li>
               <li>Step 2: interleaved archive replay at 95.4% gap avoided; exact open-book recall; 14-room horizon holds; partial cues fail (37% top-1 with 8% missing)</li>
               <li>Step 3: associative Hand completes cues — top-1 97% / 59% / 23% and MSE 0.008 / 0.014 / 0.022, retention unchanged at 0.0062</li>
+              <li>Step 4: readout was the wall — masked lookup 100% from any cue; Renderer re-rank 99/90/63%; completion MLP generalises to unseen plates (0.008 / 0.012 / 0.021)</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -871,9 +933,8 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>Half-cue exact recall (23% → ?): retrieval-aware or iterative Hopfield-style readout, larger latents</li>
+              <li>Generalise beyond 28×28: new plates in old styles, drawings &amp; photographs across historical periods, larger plates and a scalable Renderer</li>
               <li>Retention at what cost: archive compression and motif prototypes; when zero-loss is worth the bytes</li>
-              <li>Real conventions: drawings, photographs, styles across historical periods; larger plates</li>
               <li>Open-book retrieval for held-out plates, side by side with closed-book in the stream</li>
               <li>Active gaze after coverage; the Long Studio on a real camera stream — weeks, not epochs</li>
             </ul>

@@ -526,6 +526,94 @@ def fig_assoc(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_readout(out_dir: Path, agg: dict):
+    """Step-4 figure: retrieval-aware readout (archived probes) and held-out completion."""
+    cues = agg["config"]["cues"]
+    archd = agg["archived"]
+    held = agg["held_out"]
+    cue_labels = {"hole8": "centre hole 8×8\n(8% missing)",
+                  "hole16": "centre hole 16×16\n(33% missing)",
+                  "half": "lower half missing\n(50% missing)"}
+
+    fig, axes = _new_fig(1, 2, figsize=(13.9, 5.8))
+    xs = np.arange(len(cues))
+
+    # ---- (a) exact recall on archived probes --------------------------------
+    ax = axes[0]
+    _style(ax)
+    methods = ["mlp_nn", "rerank_render_32", "rerank_pixel_32", "masked_pixel_nn"]
+    labels = {
+        "mlp_nn": "v1 · MLP completion → latent NN",
+        "rerank_render_32": "MLP top-32 → Renderer rerank",
+        "rerank_pixel_32": "MLP top-32 → archived-pixel rerank",
+        "masked_pixel_nn": "Archive · masked pixel NN (no memory)",
+    }
+    colors = {"mlp_nn": "#8a836f", "rerank_render_32": PERIOD_COLORS[4],
+              "rerank_pixel_32": PERIOD_COLORS[5], "masked_pixel_nn": PERIOD_COLORS[3]}
+    n = len(methods)
+    w = 0.8 / n
+    for i, m in enumerate(methods):
+        vals = [archd[c][m]["mean"] * 100 for c in cues]
+        errs = [archd[c][m]["std"] * 100 for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[m], label=labels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v + 2.2, f"{v:.0f}", ha="center", va="bottom",
+                    fontsize=7.8, color=INK, fontweight="bold")
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylim(0, 116)
+    ax.set_ylabel("exact recall of the archived plate  (top-1, %)", fontsize=9.2, color=INK)
+    ax.set_title("(a) Archived probes — the readout was the wall", loc="left",
+                 fontsize=12, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.4, frameon=False, loc="lower left", ncol=1)
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    # ---- (b) held-out completion MSE ----------------------------------------
+    ax = axes[1]
+    _style(ax)
+    hmethods = ["raw", "mlp", "open_near"]
+    hlabels = {"raw": "render cue latent (v0)", "mlp": "completion MLP (v1)",
+               "open_near": "nearest archived plate (look-up)"}
+    hcolors = {"raw": "#8a836f", "mlp": PERIOD_COLORS[3], "open_near": PERIOD_COLORS[1]}
+    n = len(hmethods)
+    w = 0.8 / n
+    for i, m in enumerate(hmethods):
+        vals = [held[c][f"{m}_old"]["mean"] for c in cues]
+        errs = [held[c][f"{m}_old"]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=hcolors[m], label=hlabels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v * 1.14, f"{v:.3f}", ha="center", va="bottom",
+                    fontsize=7.6, color=INK, rotation=0)
+    intact = float(np.mean([held[c]["intact_old"]["mean"] for c in cues]))
+    ax.axhline(intact, color=INK, ls=":", lw=1.4, zorder=2)
+    ax.text(1.0, intact * 0.82, f"intact plate  {intact:.4f}", ha="center",
+            va="top", fontsize=8.2, color=INK)
+    allv = [held[c][f"{m}_old"]["mean"] for m in hmethods for c in cues]
+    ax.set_yscale("log")
+    ax.set_ylim(min(min(allv), intact) * 0.42, max(allv) * 2.0)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylabel("completion MSE vs the full held-out plate  (log)", fontsize=9.2, color=INK)
+    ax.set_title("(b) Held-out plates (never in the archive)", loc="left",
+                 fontsize=12, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.6, frameon=False, loc="upper left")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 4 — readout & completion: exact when open, general when unseen  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.6,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_readout.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

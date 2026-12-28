@@ -22,6 +22,7 @@ atelier-curator = "atelier.curator:main"
 atelier-protocol = "atelier.protocol:main"
 atelier-horizon = "atelier.horizon:main"
 atelier-assoc = "atelier.assoc:main"
+atelier-readout = "atelier.readout:main"
 
 [build-system]
 requires = ["setuptools>=68"]

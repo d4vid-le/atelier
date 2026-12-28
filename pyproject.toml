@@ -26,6 +26,7 @@ atelier-assoc = "atelier.assoc:main"
 atelier-readout = "atelier.readout:main"
 atelier-real = "atelier.real:main"
 atelier-canvas = "atelier.canvas:main"
+atelier-cost = "atelier.cost:main"
 
 [build-system]
 requires = ["setuptools>=68"]

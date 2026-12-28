@@ -796,6 +796,103 @@ def fig_canvas(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_cost(out_dir: Path, agg: dict):
+    """Step-7 figure: retention per byte (memory variants) + prototype recovery."""
+    arms = agg["arms"]
+    cfg = agg["config"]
+    fig, axes = _new_fig(1, 2, figsize=(13.9, 5.8))
+
+    # ---- (a) old-domain MSE vs memory bytes --------------------------------
+    ax = axes[0]
+    _style(ax)
+    fam_color = {"reservoir": PERIOD_COLORS[0], "prototypes": PERIOD_COLORS[4],
+                 "archive": PERIOD_COLORS[3]}
+    fam_marker = {"reservoir": "o", "prototypes": "D", "archive": "s"}
+    fam_label = {"reservoir": "Reservoir · K random latent pairs",
+                 "prototypes": "Prototypes · K k-means motifs",
+                 "archive": "Archive · all seen (raw plates)"}
+    seen_fam = set()
+    for arm in ("reservoir_50", "reservoir_150", "reservoir_500", "reservoir_1500",
+                "prototypes_32", "prototypes_100", "prototypes_320", "archive_raw"):
+        if arm not in arms:
+            continue
+        a = arms[arm]
+        x = a["memory_bytes"]
+        y = a["old"]["mean"]
+        s = a["old"]["std"]
+        fam = a["family"]
+        ax.errorbar(x, y, yerr=s, fmt=fam_marker[fam], ms=7.5, color=fam_color[fam],
+                    ecolor=fam_color[fam], capsize=3, elinewidth=1.4, zorder=4,
+                    label=fam_label[fam] if fam not in seen_fam else None)
+        seen_fam.add(fam)
+        if fam == "reservoir":
+            tag = arm.replace("reservoir_", "K=")
+        elif fam == "prototypes":
+            tag = arm.replace("prototypes_", "K=")
+        else:
+            tag = "all · 98.2 MB"
+        offsets = {
+            "reservoir_50": (0, 11), "reservoir_150": (9, 9), "reservoir_500": (0, 11),
+            "reservoir_1500": (11, 9), "prototypes_32": (-4, 11),
+            "prototypes_100": (26, -3), "prototypes_320": (5, 11),
+            "archive_raw": (-8, 11),
+        }
+        ax.annotate(tag, (x, y), xytext=offsets.get(arm, (0, 10)),
+                    textcoords="offset points", ha="center", fontsize=7.8, color=INK)
+    floor = arms["when_learned"]["old"]["mean"]
+    oracle = arms["joint_oracle"]["old"]["mean"]
+    naive = arms["naive"]["old"]["mean"]
+    ax.axhline(naive, color=PERIOD_COLORS[1], ls="--", lw=1.6, zorder=2)
+    ax.text(4.7e4, naive + 0.00010, f"naive · no memory  {naive:.4f}",
+            color=PERIOD_COLORS[1], fontsize=8.2, va="bottom")
+    ax.axhline(floor, color=INK, ls=":", lw=1.3, alpha=0.75, zorder=2)
+    ax.text(4.7e4, floor + 0.00008, f"when learned  {floor:.4f}", color=INK,
+            fontsize=8.2, va="bottom")
+    ax.axhline(oracle, color=PERIOD_COLORS[5], ls="--", lw=1.3, alpha=0.85, zorder=2)
+    ax.text(4.7e4, oracle - 0.00008, f"oracle  {oracle:.4f}", color=PERIOD_COLORS[5],
+            fontsize=8.2, va="top")
+    ax.set_xscale("log")
+    ax.set_xlim(4.2e4, 3.2e8)
+    ys = [arms[a]["old"]["mean"] + arms[a]["old"]["std"] for a in arms] + [naive, floor, oracle]
+    ys_lo = [arms[a]["old"]["mean"] - arms[a]["old"]["std"] for a in arms] + [oracle]
+    ax.set_ylim(min(ys_lo) - 0.00042, max(ys) + 0.00072)
+    ax.set_xlabel("memory held for replay  (bytes, log scale)", fontsize=9.2, color=INK)
+    ax.set_ylabel("closed-book MSE on old domains", fontsize=9.2, color=INK)
+    ax.set_title("(a) Retention per byte", loc="left", fontsize=12,
+                 fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.4, frameon=False, loc="upper right")
+    ax.grid(axis="both", color=GRID)
+
+    # ---- (b) recovery from naive using only prototypes ----------------------
+    ax = axes[1]
+    _style(ax)
+    gaps = agg["recovery_gap_curve"]
+    xs = np.arange(len(gaps))
+    m = np.array([g["mean"] for g in gaps]) * 100
+    s = np.array([g["std"] for g in gaps]) * 100
+    ax.plot(xs, m, marker="o", ms=4.5, lw=2.3, color=PERIOD_COLORS[4],
+            label=f"recovery with {cfg['recovery_uses'].replace('_', ' ')} (0.66 MB)")
+    ax.fill_between(xs, m - s, m + s, color=PERIOD_COLORS[4], alpha=0.16, lw=0)
+    ax.axhline(95.2, color=PERIOD_COLORS[3], ls=":", lw=1.5,
+               label="raw archive recovery, Step 6 (95.2%)")
+    ax.set_ylim(-2, 104)
+    ax.set_xticks(xs)
+    ax.set_xlabel("Salon passes from the forgotten state", fontsize=9.2, color=INK)
+    ax.set_ylabel("fraction of the forgetting gap closed  (%)", fontsize=9.2, color=INK)
+    ax.set_title("(b) Recovery from 0.66 MB of prototypes", loc="left", fontsize=12,
+                 fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=8, frameon=False, loc="lower right")
+    ax.grid(axis="y", color=GRID)
+
+    n_seeds = len(cfg["seeds"])
+    fig.suptitle(f"Step 7 — the Cost of Memory (v1.4): retention per byte on the frozen canvas  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.6,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_cost.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

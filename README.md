@@ -106,10 +106,11 @@ python -m atelier.assoc        # step 3: the Associative Hand on partial cues (~
 python -m atelier.readout      # step 4: retrieval-aware readout + held-out completion (~2 min)
 python -m atelier.real         # step 5: the Real Studio — PACS at 64x64 RGB (~5 min, downloads PACS ~191 MB once)
 python -m atelier.canvas       # step 6: the Frozen Canvas — TAESD + Eye + Hand (~5 min; TAESD weights auto-download once)
-python -m unittest discover -s tests -v   # 33 tests
+python -m atelier.cost         # step 7: the Cost of Memory — retention per byte + prototype recovery (~4 min)
+python -m unittest discover -s tests -v   # 34 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -439,6 +440,45 @@ Step 5's bottleneck was rendering capacity. v1.3 freezes a pretrained canvas —
 
 ---
 
+## Step 7 — the Cost of Memory (v1.4): retention per byte
+
+*Command:* `python -m atelier.cost` (5 seeds, ~4 min) → [`results/cost/`](results/cost/)
+
+Step 6 made forgetting small and cheap; v1.4 asks how little memory is actually needed. Same frozen TAESD canvas, taught Eye, plastic Hand, PACS 64×64. Memory variants: a latent reservoir of K random seen plates (`(Eye latent, canvas target)` pairs, **2,048 bytes each**); K k-means prototype medoids per culture (same pair format); the raw archive (7,993 uint8 RGB plates, **98.2 MB**); and none.
+
+<p align="center"><img src="results/cost/fig_cost.png" alt="Step 7: retention per byte and prototype recovery on the frozen canvas" width="920"></p>
+
+| Arm | Memory | Old domains MSE | All 4 domains MSE |
+|---|---:|---:|---:|
+| When learned (floor) | — | 0.0125 ± 0.0001 | 0.0113 ± 0.0001 |
+| Joint oracle | — | **0.0122 ± 0.0001** | 0.0111 ± 0.0001 |
+| Naive sequential (no memory) | — | 0.0158 ± 0.0008 | 0.0138 ± 0.0006 |
+| Reservoir · K = 50 | 0.10 MB | 0.0188 ± 0.0006 | 0.0162 ± 0.0005 |
+| Reservoir · K = 150 | 0.31 MB | 0.0166 ± 0.0003 | 0.0145 ± 0.0002 |
+| **Reservoir · K = 500** | **1.02 MB** | **0.0133 ± 0.0001** | 0.0120 ± 0.0001 |
+| **Reservoir · K = 1,500** | **3.07 MB** | **0.0125 ± 0.0001** | 0.0113 ± 0.0001 |
+| Prototypes · K = 32 | 0.07 MB | 0.0148 ± 0.0003 | 0.0132 ± 0.0002 |
+| Prototypes · K = 100 | 0.20 MB | 0.0162 ± 0.0003 | 0.0143 ± 0.0002 |
+| Prototypes · K = 320 | 0.66 MB | 0.0148 ± 0.0002 | 0.0131 ± 0.0002 |
+| **Archive · all seen raw** | **98.22 MB** | **0.0124 ± 0.0001** | 0.0112 ± 0.0001 |
+| **Recovery · prototypes 320** (0.66 MB) | 0.66 MB | **0.0127 ± 0.0001** | 0.0115 ± 0.0001 |
+
+- **Too little memory can be worse than none.** Reservoirs of 50–150 pairs (0.10–0.31 MB) end up *worse* than naive (0.0188 / 0.0166 vs 0.0158) — repeatedly replaying a tiny pool distorts the Hand more than it protects. Online retention only kicks in around **1–3 MB** of latent pairs (K = 500 → 0.0133; K = 1,500 → 0.0125 = the floor; 98 MB raw archive → 0.0124).
+- **Prototypes ≈ random at equal memory.** k-means medoids (0.07–0.66 MB) never beat the random reservoir trend; at 0.66 MB they give 0.0148 (26% of the gap) vs K = 500's 72% at 1 MB. Same lesson as Step 2a: bytes, not curation.
+- **Recovery is far cheaper than online retention.** Starting from the forgotten naive Hand, 6 passes over just **320 prototypes (0.66 MB)** close **91.0% ± 3.9%** of the gap (84.4% in pass 1) — close to Step 6's 95.2% with the full 98 MB raw archive. In a Salon, the memory can be small; only online interleaved replay needs 1–3 MB.
+- **What the archive is for.** The 98 MB raw archive buys no closed-book retention over a 3 MB latent reservoir (0.0124 vs 0.0125). Its unique value is the zero-loss record: raw plates, hash-chained, exact open-book recall. Retention lives in the latent reservoir; history lives in the archive.
+
+### Step-7 verdict
+
+| Question | Answer |
+|---|---|
+| How much memory does online retention need? | **~1–3 MB** of latent pairs (K = 500 → 0.0133; K = 1,500 → 0.0125 ≈ floor; archive 98 MB raw → 0.0124). Below ~0.3 MB, replay hurts. |
+| Do prototypes beat random at equal bytes? | **No** — 0.66 MB prototypes → 0.0148; random K = 500 (1 MB) → 0.0133. Bytes, not curation. |
+| How cheap can recovery be? | **0.66 MB** (320 prototypes) closes **91.0%** of the gap in 6 passes (vs 95.2% for the 98 MB raw archive). |
+| Is the raw archive needed for retention? | **No** — a 3 MB latent reservoir matches it. The archive's job is zero-loss history and exact open-book recall. |
+
+---
+
 ## Repository map
 
 ```
@@ -465,8 +505,9 @@ atelier/
 │   ├── readout.py             ← step 4: retrieval-aware readout + held-out completion
 │   ├── pacs.py                ← step 5: PACS dataset (64x64 RGB) + Studio64 model + 64px cues
 │   ├── real.py                ← step 5: the Real Studio (real visual cultures, 5 seeds)
-│   └── canvas.py              ← step 6: the Frozen Canvas (frozen TAESD + taught Eye + plastic Hand)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, ...)
+│   ├── canvas.py              ← step 6: the Frozen Canvas (frozen TAESD + taught Eye + plastic Hand)
+│   └── cost.py                ← step 7: the Cost of Memory (retention per byte + prototype recovery)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -476,7 +517,8 @@ atelier/
 │   ├── assoc/                 ← step 3: report.json, summary.csv, fig_assoc.png
 │   ├── readout/               ← step 4: report.json, summary.csv, fig_readout.png
 │   ├── real/                  ← step 5: report.json, summary.csv, fig_real.png
-│   └── canvas/                ← step 6: report.json, summary.csv, fig_canvas.png
+│   ├── canvas/                ← step 6: report.json, summary.csv, fig_canvas.png
+│   └── cost/                  ← step 7: report.json, summary.csv, fig_cost.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -484,8 +526,8 @@ atelier/
 
 ## Roadmap
 
-- **Adaptive studio & cost (v1.4).** With a frozen canvas forgetting nearly vanishes (naive 1.27×); next: grow the Hand only when needed, compress the archive to motif prototypes, and report retention-per-byte.
-- **Bigger canvas, bigger plates.** TAESD at 64×64 is still soft (intact ≈ 0.0124); try 128×128 (TAESD recon ≈ 0.005–0.008) and stronger pretrained decoders on higher-resolution real images.
+- **Bigger canvas, bigger plates (v1.5).** TAESD at 64×64 is still soft (intact ≈ 0.0124); run the frozen-canvas studio at 128×128 (TAESD recon ≈ 0.005–0.008) and on harder real cultures.
+- **Online retention with tiny memory (v1.5).** Prototypes recover (0.66 MB → 91%) but do not protect online (0.66 MB → 26%); try prototypes + a small random reservoir, or generative latent replay, to get online retention under 1 MB.
 - **Open-book at test time, matched.** Compare retrieval-augmented rendering with closed-book completion on the same held-out plates and the same compute budget.
 - **Attention after coverage.** Surprise and k-center both lost to random replay; test feature-cluster coverage and active gaze — against a random-replay control at matched compute.
 - **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the archive growing and the schema drifting.

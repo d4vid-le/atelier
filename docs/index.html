@@ -1019,12 +1019,66 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 10 · END IN MIND                                                         -->
+<!-- 10 · STEP 7 — THE COST OF MEMORY                                         -->
+<!-- ===================================================================== -->
+<section id="step7">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">10 · Step 7 — the Cost of Memory (v1.4)</div>
+      <h2>How little memory is enough?</h2>
+      <p class="sub">Same frozen TAESD canvas, taught Eye (170k), plastic Hand (74k), PACS 64×64. Memory variants: a latent reservoir of K random seen plates (<code>(Eye latent, canvas target)</code> pairs, <b>2,048 bytes each</b>); K k-means prototype medoids per culture; the raw archive (7,993 uint8 RGB plates, <b>98.2 MB</b>); and none. <code>python -m atelier.cost</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_cost.png" alt="Step 7: retention per byte and prototype recovery on the frozen canvas" loading="lazy">
+      <figcaption><b>The Cost of Memory.</b> Left: closed-book MSE on old domains vs memory held for replay (log bytes; 5 seeds, mean ± std). Tiny memories (&lt; 0.3 MB) do worse than none; &ge; 1–3 MB of latent pairs matches the 98 MB raw archive. Right: recovery from the forgotten Hand using only 320 prototypes (0.66 MB) closes 91.0% of the gap — close to the raw archive’s 95.2%.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 7 · closed-book MSE, old domains (photo, art_painting, cartoon) · 5 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">Memory</th><th class="num">Old domains</th><th class="num">All 4 domains</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num">—</td><td class="num">0.0125 ± 0.0001</td><td class="num">0.0113 ± 0.0001</td></tr>
+          <tr><td class="name">Joint oracle</td><td class="num">—</td><td class="num">0.0122 ± 0.0001</td><td class="num">0.0111 ± 0.0001</td></tr>
+          <tr><td class="name">Naive sequential</td><td class="num">—</td><td class="num bad">0.0158 ± 0.0008</td><td class="num">0.0138 ± 0.0006</td></tr>
+          <tr><td class="name">Reservoir · K = 50</td><td class="num">0.10 MB</td><td class="num bad">0.0188 ± 0.0006</td><td class="num">0.0162 ± 0.0005</td></tr>
+          <tr><td class="name">Reservoir · K = 150</td><td class="num">0.31 MB</td><td class="num bad">0.0166 ± 0.0003</td><td class="num">0.0145 ± 0.0002</td></tr>
+          <tr><td class="name">Reservoir · K = 500</td><td class="num">1.02 MB</td><td class="num good">0.0133 ± 0.0001</td><td class="num">0.0120 ± 0.0001</td></tr>
+          <tr><td class="name">Reservoir · K = 1,500</td><td class="num">3.07 MB</td><td class="num good">0.0125 ± 0.0001</td><td class="num">0.0113 ± 0.0001</td></tr>
+          <tr><td class="name">Prototypes · K = 32</td><td class="num">0.07 MB</td><td class="num">0.0148 ± 0.0003</td><td class="num">0.0132 ± 0.0002</td></tr>
+          <tr><td class="name">Prototypes · K = 100</td><td class="num">0.20 MB</td><td class="num">0.0162 ± 0.0003</td><td class="num">0.0143 ± 0.0002</td></tr>
+          <tr><td class="name">Prototypes · K = 320</td><td class="num">0.66 MB</td><td class="num">0.0148 ± 0.0002</td><td class="num">0.0131 ± 0.0002</td></tr>
+          <tr><td class="name">Archive · all seen raw</td><td class="num">98.22 MB</td><td class="num good">0.0124 ± 0.0001</td><td class="num">0.0112 ± 0.0001</td></tr>
+          <tr><td class="name">Recovery · prototypes 320</td><td class="num">0.66 MB</td><td class="num good">0.0127 ± 0.0001</td><td class="num">0.0115 ± 0.0001</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Too little memory can be worse than none.</b> Reservoirs of 50–150 pairs (0.10–0.31 MB) end up <em>worse</em> than naive (0.0188 / 0.0166 vs 0.0158) — repeatedly replaying a tiny pool distorts the Hand more than it protects. Online retention only kicks in around <b>1–3 MB</b> of latent pairs (K = 500 → 0.0133; K = 1,500 → 0.0125 = floor; 98 MB raw archive → 0.0124).</li>
+      <li><b>Prototypes ≈ random at equal memory.</b> k-means medoids (0.07–0.66 MB) never beat the random reservoir trend; at 0.66 MB they give 0.0148 (26% of the gap) vs K = 500’s 72% at 1 MB. Same lesson as Step 2a: bytes, not curation.</li>
+      <li><b>Recovery is far cheaper than online retention.</b> 6 passes over just <b>320 prototypes (0.66 MB)</b> close <b>91.0% ± 3.9%</b> of the gap (84.4% in pass 1) — close to Step 6’s 95.2% with the full 98 MB raw archive. In a Salon the memory can be small; only online interleaved replay needs 1–3 MB.</li>
+      <li><b>What the archive is for.</b> The 98 MB raw archive buys no closed-book retention over a 3 MB latent reservoir (0.0124 vs 0.0125). Its unique value is the zero-loss record: raw plates, hash-chained, exact open-book recall. <em>Retention lives in the latent reservoir; history lives in the archive.</em></li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-7 verdict</h3>
+      <p><b style="color:#a5efbb">Retention per byte:</b> online retention needs ~1–3 MB of latent pairs; below ~0.3 MB replay hurts. Prototypes do not beat random at equal bytes. Recovery from the forgotten state needs only 0.66 MB (320 prototypes → 91.0% of the gap). The raw archive is not needed for closed-book retention — it is needed for zero-loss history.</p>
+      <p><b>Next:</b> bigger canvas &amp; plates at 128×128+ (TAESD recon ≈ 0.005–0.008), online retention under 1 MB (prototypes + small reservoir, or generative latent replay), and matched open-book test-time retrieval.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 11 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">10 · The end in mind</div>
+      <div class="kicker">11 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -1038,7 +1092,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1.3 — shipped and runnable</div>
+            <div class="tag">In v0–v1.4 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -1050,6 +1104,7 @@
               <li>Step 4: readout was the wall — masked lookup 100% from any cue; Renderer re-rank 99/90/63%; completion MLP generalises to unseen plates (0.008 / 0.012 / 0.021)</li>
               <li>Step 5: real visual cultures (PACS 64×64 RGB) — archive 0.0225 vs naive 0.0689 (3× forgetting), recovery 98.5% of the gap, completion MLP 0.024 / 0.029 / 0.039 on unseen plates</li>
               <li>Step 6: frozen pretrained canvas (TAESD) + taught Eye (170k) + plastic Hand (74k) — intact MSE 0.0124, naive forgetting 1.27×, completion 0.015 / 0.023 / 0.035 on unseen plates</li>
+              <li>Step 7: retention per byte — online retention needs ~1–3 MB of latent pairs (0.3 MB hurts), 0.66 MB of prototypes recovers 91% of the gap, the 98 MB raw archive is for history not retention</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1057,8 +1112,8 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>Adaptive studio &amp; cost: grow the Hand only when needed, compress the archive to motif prototypes, report retention-per-byte</li>
-              <li>Bigger canvas, bigger plates: TAESD at 128×128+ (intact 0.0124 at 64×64 is still soft) and stronger pretrained decoders</li>
+              <li>Bigger canvas, bigger plates: frozen-canvas studio at 128×128+ (TAESD recon ≈ 0.005–0.008) and harder real cultures</li>
+              <li>Online retention under 1 MB: prototypes + a small random reservoir, or generative latent replay</li>
               <li>Open-book retrieval for held-out plates, side by side with closed-book in the stream</li>
               <li>Active gaze after coverage; the Long Studio on a real camera stream — weeks, not epochs</li>
             </ul>
@@ -1077,7 +1132,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.3 — the Frozen Canvas &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.4 — the Cost of Memory &nbsp;·&nbsp; MIT © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>

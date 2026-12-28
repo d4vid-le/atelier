@@ -415,5 +415,20 @@ class CanvasTests(unittest.TestCase):
         self.assertTrue(any(not torch.equal(b, p.detach()) for b, p in zip(before, eye.parameters())))
 
 
+class CostTests(unittest.TestCase):
+    def test_build_prototypes_shapes_and_medoids(self):
+        from atelier.cost import PAIR_BYTES, RAW_BYTES_PER_PLATE, build_prototypes
+        torch.manual_seed(0)
+        E = torch.randn(200, 4, 8, 8)
+        L = torch.randn(200, 4, 8, 8)
+        pe, pl = build_prototypes(E, L, m=8, seed=0)
+        self.assertEqual(tuple(pe.shape), (8, 4, 8, 8))
+        self.assertEqual(tuple(pl.shape), (8, 4, 8, 8))
+        for i in range(pe.shape[0]):
+            self.assertTrue(bool(torch.any((E == pe[i]).flatten(1).all(1))), "prototype must be a real plate")
+        self.assertEqual(PAIR_BYTES, 2048)
+        self.assertEqual(RAW_BYTES_PER_PLATE, 12288)
+
+
 if __name__ == "__main__":
     unittest.main()

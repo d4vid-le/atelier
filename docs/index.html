@@ -790,12 +790,58 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 06 · END IN MIND                                                         -->
+<!-- 06 · STEP 3 — THE ASSOCIATIVE HAND                                       -->
+<!-- ===================================================================== -->
+<section id="step3">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">06 · Step 3 — the Associative Hand (v1)</div>
+      <h2>Giving the Hand a memory.</h2>
+      <p class="sub">Step 2b’s clearest failure was partial cues. v1 adds a fast-weight association from corrupted-cue latents to full-plate latents, written from the archive without labels — and compares one-shot memories against a learned completion Hand. Renderer: the Step 2a winner (closed-book old rooms 0.0062 ± 0.0002). Probes and cues: the same 600 archived plates, same three occlusions. <code>python -m atelier.assoc</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_assoc.png" alt="Step 3: top-1 cue recall and cue-completion MSE by memory type" loading="lazy">
+      <figcaption><b>The Associative Hand.</b> Left: does the cue find its plate among 30,000? (top-1 self-recall). Right: can the Hand draw the whole plate from the cue? (MSE vs the full plate; dotted line = intact plate, 0.0071). Both 5 seeds, mean ± std.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 3 · cue recall and completion · mean ± std over 5 seeds · intact plate MSE 0.0071</caption>
+        <thead>
+          <tr><th>Memory</th><th class="num">hole 8×8<br>top-1 · MSE</th><th class="num">hole 16×16<br>top-1 · MSE</th><th class="num">lower half<br>top-1 · MSE</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">v0 · cue latent as-is</td><td class="num">37.3% · 0.0367</td><td class="num">3.5% · 0.1222</td><td class="num">0.2% · 0.1602</td></tr>
+          <tr><td class="name">Linear W · one-shot (9.3k weights)</td><td class="num">49.6% · 0.0163</td><td class="num">13.5% · 0.0261</td><td class="num">2.5% · 0.0430</td></tr>
+          <tr><td class="name">Kernel W · one-shot (58k weights)</td><td class="num">71.4% · 0.0134</td><td class="num">25.2% · 0.0204</td><td class="num">6.2% · 0.0309</td></tr>
+          <tr><td class="name">Completion MLP · learned Hand (222k)</td><td class="num good">97.2% · 0.0084</td><td class="num good">58.9% · 0.0140</td><td class="num good">23.0% · 0.0224</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>The learned completion Hand breaks the wall.</b> Top-1 self-recall goes 37.3% → 97.2% (hole 8×8), 3.5% → 58.9% (hole 16×16), 0.2% → 23.0% (half missing). Completion MSE drops 4.4× / 8.7× / 7.2×; for an 8×8 hole the drawing is nearly as good as an intact plate (0.0084 vs 0.0071).</li>
+      <li><b>Even one-shot fast weights help, with no gradient descent.</b> One closed-form write (ridge on 90,000 archive cue pairs = 30,000 plates × 3 random corruptions) gives Linear W (97×96) and Kernel W (609×96, random tanh features): half-cue MSE 0.160 → 0.043 → 0.031; Kernel W reaches 71.4% top-1 on an 8×8 hole.</li>
+      <li><b>Retention is untouched.</b> The Renderer is the same archive-interleaved Hand (0.0062 ± 0.0002 closed-book old rooms); the memory only acts on cues.</li>
+      <li><b>Still open.</b> Half-cue exact recall is 23.0%: the memory completes the drawing well (0.0224) but cannot always name the exact plate among 30,000. Next: retrieval-aware / iterative readout, larger latents, open-book retrieval on held-out plates.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-3 verdict</h3>
+      <p><b style="color:#a5efbb">v1 answered the Step-2b wall.</b> A fast-weight association written from the archive lifts cue recall from 37% to 97% (8% missing) and from 0.2% to 23% (half missing), while cue-completion MSE falls from 0.16 to 0.022 — retention unchanged at 0.0062. One-shot linear and kernel memories already deliver a third of the win with no gradient descent; the learned completion Hand gets the rest.</p>
+      <p><b>Next wall:</b> exact half-cue recall (23%). The drawing is nearly there; the name of the plate is not. Retrieval-aware or iterative associative memory is the next step.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 07 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">06 · The end in mind</div>
+      <div class="kicker">07 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -809,7 +855,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0 — shipped, runnable in 17 s</div>
+            <div class="tag">In v0–v1 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -817,6 +863,7 @@
               <li>Five conventions + Academy; naive, Atelier and recovery arms</li>
               <li>Step 1: 5 seeds × 8 arms vs. oracle, EWC and reservoir replay — negative result included</li>
               <li>Step 2: interleaved archive replay at 95.4% gap avoided; exact open-book recall; 14-room horizon holds; partial cues fail (37% top-1 with 8% missing)</li>
+              <li>Step 3: associative Hand completes cues — top-1 97% / 59% / 23% and MSE 0.008 / 0.014 / 0.022, retention unchanged at 0.0062</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -824,7 +871,7 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>An associative Hand: fast-weight memory + adapters on a frozen renderer, built to beat 37% cue recall</li>
+              <li>Half-cue exact recall (23% → ?): retrieval-aware or iterative Hopfield-style readout, larger latents</li>
               <li>Retention at what cost: archive compression and motif prototypes; when zero-loss is worth the bytes</li>
               <li>Real conventions: drawings, photographs, styles across historical periods; larger plates</li>
               <li>Open-book retrieval for held-out plates, side by side with closed-book in the stream</li>

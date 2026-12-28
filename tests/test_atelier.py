@@ -276,5 +276,36 @@ class Stage2Tests(unittest.TestCase):
         self.assertEqual(len(select_reservoir(200, 10, np.random.default_rng(2))), 10)
 
 
+class AssocTests(unittest.TestCase):
+    def test_corrupt_batch_zeroes_some_pixels(self):
+        from atelier.assoc import corrupt_batch
+        x = torch.ones(30, 1, 28, 28)
+        y = corrupt_batch(x, torch.Generator().manual_seed(1))
+        self.assertEqual(tuple(y.shape), (30, 1, 28, 28))
+        for i in range(30):
+            self.assertLess(float(y[i].sum()), float(x[i].sum()))
+            self.assertGreaterEqual(float(y[i].min()), 0.0)
+
+    def test_kernel_features_and_completion_hand(self):
+        from atelier.assoc import CompletionHand, kernel_features, linear_features
+        z = np.random.default_rng(0).normal(size=(5, 96)).astype(np.float32)
+        self.assertEqual(linear_features(z).shape, (5, 97))
+        R = np.random.default_rng(1).normal(size=(96, 64)).astype(np.float32)
+        b = np.zeros(64, dtype=np.float32)
+        self.assertEqual(kernel_features(z, R, b).shape, (5, 96 + 64 + 1))
+        m = CompletionHand(hidden=32)
+        out = m(torch.zeros(4, 96))
+        self.assertEqual(tuple(out.shape), (4, 96))
+        self.assertTrue(bool(torch.isfinite(out).all()))
+
+    def test_fit_ridge_recovers_linear_map(self):
+        from atelier.assoc import fit_ridge
+        rng = np.random.default_rng(0)
+        X = rng.normal(size=(500, 8)).astype(np.float32)
+        W_true = rng.normal(size=(8, 4)).astype(np.float32)
+        W = fit_ridge(X, X @ W_true, lam=1e-3)
+        self.assertLess(float(np.abs(W - W_true).max()), 0.05)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -445,6 +445,87 @@ def fig_horizon(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_assoc(out_dir: Path, agg: dict):
+    """Step-3 figure: the Associative Hand on partial cues."""
+    methods = agg["methods"]
+    cues = agg["config"]["cues"]
+    order = ["raw", "linear_w", "kernel_w", "mlp"]
+    labels = {
+        "raw": "v0 · cue latent as-is",
+        "linear_w": "Linear W · fast weights (97×96)",
+        "kernel_w": "Kernel W · fast weights (609×96)",
+        "mlp": "Completion MLP · learned Hand",
+    }
+    colors = {"raw": "#8a836f", "linear_w": PERIOD_COLORS[2],
+              "kernel_w": PERIOD_COLORS[4], "mlp": PERIOD_COLORS[3]}
+    cue_labels = {"hole8": "centre hole 8×8\n(8% missing)",
+                  "hole16": "centre hole 16×16\n(33% missing)",
+                  "half": "lower half missing\n(50% missing)"}
+
+    fig, axes = _new_fig(1, 2, figsize=(13.8, 5.7))
+    xs = np.arange(len(cues))
+    n = len(order)
+    w = 0.8 / n
+
+    # ---- (a) top-1 self-recall ---------------------------------------------
+    ax = axes[0]
+    _style(ax)
+    for i, m in enumerate(order):
+        vals = [methods[m][c]["top1"]["mean"] * 100 for c in cues]
+        errs = [methods[m][c]["top1"]["std"] * 100 for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[m], label=labels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v + 2.2, f"{v:.0f}", ha="center", va="bottom",
+                    fontsize=8.0, color=INK, fontweight="bold")
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylim(0, 112)
+    ax.set_ylabel("top-1 self-recall from the cue  (%)", fontsize=9.3, color=INK)
+    ax.set_title("(a) Does the cue find its plate among 30,000?", loc="left",
+                 fontsize=12, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.8, frameon=False, loc="upper right")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    # ---- (b) cue-completion MSE --------------------------------------------
+    ax = axes[1]
+    _style(ax)
+    for i, m in enumerate(order):
+        vals = [methods[m][c]["mse_direct"]["mean"] for c in cues]
+        errs = [methods[m][c]["mse_direct"]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[m], label=labels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v * 1.16, f"{v:.3f}", ha="center", va="bottom",
+                    fontsize=7.8, color=INK, rotation=0)
+    intact = agg["intact_mse"]["mean"]
+    ax.axhline(intact, color=INK, ls=":", lw=1.4, zorder=2)
+    ax.text(0.42, intact * 0.86, f"intact plate  {intact:.4f}",
+            ha="center", va="top", fontsize=8.2, color=INK)
+    ax.set_yscale("log")
+    ax.set_ylim(min(intact * 0.75,
+                    min(methods[m][c]["mse_direct"]["mean"] for m in order for c in cues)) * 0.8,
+                max(methods[m][c]["mse_direct"]["mean"] for m in order for c in cues) * 2.0)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylabel("cue-completion MSE vs full plate  (log)", fontsize=9.3, color=INK)
+    ax.set_title("(b) Can the Hand draw the whole plate from the cue?", loc="left",
+                 fontsize=12, fontweight="bold", color=INK, pad=10)
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 3 — the Associative Hand (v1): completing plates from partial cues  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.6,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_assoc.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

@@ -102,10 +102,11 @@ python -m atelier.validate     # step 1: 5 seeds × 8 arms vs oracle, EWC, reser
 python -m atelier.curator      # step 2a: curated interleaved replay pools (~7 min)
 python -m atelier.protocol     # step 2b: open-book vs closed-book + partial cues (~1 min)
 python -m atelier.horizon      # step 2c: 14-room Long Exhibition + recovery by horizon (~2 min)
-python -m unittest discover -s tests -v   # 21 tests
+python -m atelier.assoc        # step 3: the Associative Hand on partial cues (~2 min)
+python -m unittest discover -s tests -v   # 24 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
 
 ---
 
@@ -275,6 +276,39 @@ Fifteen conventions of the same garments: Academy, tilts ±18° / ±36°, zooms 
 
 ---
 
+## Step 3 — the Associative Hand (v1)
+
+*Command:* `python -m atelier.assoc` (5 seeds, ~2 min) → [`results/assoc/`](results/assoc/)
+
+Step 2b's clearest failure was partial cues. v1 gives the Hand a memory: a fast-weight association from corrupted-cue latents to full-plate latents, written from the archive without labels — compared against the v0 “use the cue latent as-is” baseline. The Renderer is the Step 2a winner (archive-interleaved replay; closed-book old rooms **0.0062 ± 0.0002**, intact probe MSE 0.0071 ± 0.0002). Probes and cues are the Step 2b ones: 600 archived plates, centre holes 8×8 / 16×16, lower half missing.
+
+<p align="center"><img src="results/assoc/fig_assoc.png" alt="Step 3: top-1 cue recall and cue-completion MSE by memory type" width="920"></p>
+
+**Top-1 self-recall from the cue** (600 probes, 30,000 candidates; mean ± std over 5 seeds)
+
+| Memory | hole 8×8 (8% missing) | hole 16×16 (33% missing) | lower half (50% missing) |
+|---|---:|---:|---:|
+| v0 · cue latent as-is | 37.3% ± 4.3 | 3.5% ± 0.4 | 0.2% ± 0.1 |
+| Linear W · one-shot fast weights (97×96 = 9,312 weights) | 49.6% ± 1.5 | 13.5% ± 1.1 | 2.5% ± 0.3 |
+| Kernel W · one-shot fast weights (609×96 = 58,464 weights) | 71.4% ± 2.0 | 25.2% ± 2.3 | 6.2% ± 1.0 |
+| **Completion MLP · learned Hand (≈222k params)** | **97.2% ± 0.3** | **58.9% ± 1.5** | **23.0% ± 2.7** |
+
+**Cue-completion MSE** — `Renderer(output)` vs the full plate (lower is better; intact plate = 0.0071 ± 0.0002)
+
+| Memory | hole 8×8 | hole 16×16 | lower half |
+|---|---:|---:|---:|
+| v0 · cue latent as-is | 0.0367 ± 0.0011 | 0.1222 ± 0.0016 | 0.1602 ± 0.0021 |
+| Linear W · one-shot | 0.0163 ± 0.0003 | 0.0261 ± 0.0004 | 0.0430 ± 0.0006 |
+| Kernel W · one-shot | 0.0134 ± 0.0002 | 0.0204 ± 0.0002 | 0.0309 ± 0.0005 |
+| **Completion MLP · learned Hand** | **0.0084 ± 0.0002** | **0.0140 ± 0.0002** | **0.0224 ± 0.0006** |
+
+- **The learned completion Hand breaks the wall.** Top-1 self-recall goes 37.3% → **97.2%** (hole 8×8), 3.5% → **58.9%** (hole 16×16), 0.2% → **23.0%** (half missing). Cue-completion MSE drops **4.4× / 8.7× / 7.2×**; for an 8×8 hole the drawing is nearly as good as an intact plate (0.0084 vs 0.0071).
+- **Even one-shot fast weights help, with no gradient descent.** A single closed-form write (ridge on 90,000 archive cue pairs = 30,000 plates × 3 random corruptions) gives Linear W and Kernel W (random tanh features). Linear W cuts the half-cue completion MSE from 0.160 to 0.043; Kernel W reaches 71.4% top-1 on hole 8×8. Learning the association (residual MLP trained on fresh archive corruptions, 3,000 steps × batch 512) gets the rest.
+- **Retention is untouched.** The Renderer is the same archive-interleaved Hand (0.0062 ± 0.0002 closed-book on old rooms); the memory only acts on cues.
+- **Still open:** exact recall from a missing half is 23.0% — the memory completes the drawing well (MSE 0.0224) but cannot always name the exact plate among 30,000. Next: retrieval-aware or iterative (Hopfield-style) readout, larger latents, and open-book test-time retrieval for held-out plates.
+
+---
+
 ## Repository map
 
 ```
@@ -296,14 +330,16 @@ atelier/
 │   ├── validate.py            ← step 1: 5 seeds × arms vs oracle / EWC / reservoir
 │   ├── curator.py             ← step 2a: curated interleaved replay pools
 │   ├── protocol.py            ← step 2b: open-book vs closed-book, archived probes + cues
-│   └── horizon.py             ← step 2c: 14-room Long Exhibition, recovery by horizon
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, ...)
+│   ├── horizon.py             ← step 2c: 14-room Long Exhibition, recovery by horizon
+│   └── assoc.py               ← step 3: associative Hand (fast weights + completion MLP)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
 │   ├── curator/               ← step 2a: report.json, summary.csv, fig_curator.png
 │   ├── protocol/              ← step 2b: report.json, summary.csv, fig_protocol.png
-│   └── horizon/               ← step 2c: report.json, summary.csv, fig_horizon.png
+│   ├── horizon/               ← step 2c: report.json, summary.csv, fig_horizon.png
+│   └── assoc/                 ← step 3: report.json, summary.csv, fig_assoc.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -311,7 +347,7 @@ atelier/
 
 ## Roadmap
 
-- **An associative Hand (v1).** Step 2b's clearest failure: partial cues (37% top-1 with 8% of the plate missing, 0.2% with half missing). Split the Hand into a fast-weight associative memory (one-shot binding, content-addressable lookup) plus low-rank adapters on a frozen renderer, and test cue completion and top-1 recall.
+- **Half-cue exact recall (v1.1).** Step 3 lifted half-cue recall from 0.2% to 23.0% and cut completion MSE 7×, but exact recall from a missing half is still low. Next: retrieval-aware or iterative Hopfield-style readout over the stored patterns, larger latents, and a stronger completion Hand.
 - **Retention at what cost.** Full archive interleaved beats a 2,000-plate reservoir by 0.0004 MSE for 15× the memory (Step 2a). Study archive compression / motif prototypes and when the zero-loss guarantee is worth its bytes.
 - **Real conventions.** Replace synthetic transforms with actual visual cultures: drawings, photographs, styles across historical periods; larger plates than 28×28.
 - **Open-book at test time, matched.** Step 2b measured retrieval on archived probes; next, retrieval-augmented rendering for held-out plates and open-book vs closed-book side by side in the stream.

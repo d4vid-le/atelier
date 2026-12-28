@@ -21,6 +21,7 @@ atelier-validate = "atelier.validate:main"
 atelier-curator = "atelier.curator:main"
 atelier-protocol = "atelier.protocol:main"
 atelier-horizon = "atelier.horizon:main"
+atelier-assoc = "atelier.assoc:main"
 
 [build-system]
 requires = ["setuptools>=68"]

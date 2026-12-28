@@ -126,4 +126,6 @@ def load_data(data_dir: str | Path, device: torch.device | str = "cpu"):
         "academy_plates": academy_plates,
         "test_labels": test_labels,
         "sample_pos": sample_pos,
+        "x_test": x_test,          # the 500 held-out plates, upright (CPU)
+        "test_idx": test_idx,      # their indices in the FashionMNIST test set
     }

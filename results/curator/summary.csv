@@ -1,0 +1,12 @@
+arm,label,pool_plates,memory_mb,old_mean_mse,old_std,old_ci95,all_mean_mse,all_std,note
+when_learned,When learned (floor),0,0.000,0.005182,0.000182,0.000160,0.006262,0.000199,"error on each room the moment it was learned — a reference, not a method"
+naive,Naive sequential,0,0.000,0.028348,0.000722,0.000633,0.025567,0.000564,no replay — the control
+reservoir_300,Reservoir · 300,300,0.235,0.009130,0.000208,0.000183,0.009745,0.000192,uniform random pool of 300 seen plates
+reservoir_600,Reservoir · 600,600,0.470,0.007657,0.000229,0.000201,0.008502,0.000245,uniform random pool of 600 seen plates
+reservoir_2000,"Reservoir · 2,000",2000,1.568,0.006605,0.000186,0.000163,0.007562,0.000204,"uniform random pool of 2,000 seen plates (Step-1 anchor)"
+curator_kcenter_300,Curator k-center · 300,300,0.235,0.010883,0.000211,0.000185,0.011270,0.000231,"per-room greedy k-center coverage, 300 plates"
+curator_kcenter_600,Curator k-center · 600,600,0.470,0.009714,0.000271,0.000238,0.010278,0.000280,"per-room greedy k-center coverage, 600 plates"
+curator_kcenter_1200,"Curator k-center · 1,200",1200,0.941,0.008255,0.000248,0.000218,0.009043,0.000246,"per-room greedy k-center coverage, 1,200 plates"
+curator_kmeans_300,Curator k-means · 300,300,0.235,0.008717,0.000215,0.000188,0.009409,0.000222,"per-room k-means prototypes (nearest plate per centre), 300 plates"
+curator_kmeans_600,Curator k-means · 600,600,0.470,0.007576,0.000188,0.000165,0.008442,0.000195,"per-room k-means prototypes (nearest plate per centre), 600 plates"
+archive_30k,Archive · all seen,30000,23.520,0.006245,0.000152,0.000133,0.007242,0.000177,"uniform replay from every plate seen so far (up to 30,000)"

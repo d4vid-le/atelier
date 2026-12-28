@@ -98,11 +98,14 @@ cd atelier
 uv venv --python 3.12 && source .venv/bin/activate
 uv pip install -e .
 python -m atelier.run          # single run, ~17 s on Apple M5 Pro (MPS); downloads Fashion-MNIST (~30 MB) once
-python -m atelier.validate     # step-1 validation: 5 seeds x 8 arms, ~3 min on MPS
-python -m unittest discover -s tests -v
+python -m atelier.validate     # step 1: 5 seeds × 8 arms vs oracle, EWC, reservoir replay (~3 min)
+python -m atelier.curator      # step 2a: curated interleaved replay pools (~7 min)
+python -m atelier.protocol     # step 2b: open-book vs closed-book + partial cues (~1 min)
+python -m atelier.horizon      # step 2c: 14-room Long Exhibition + recovery by horizon (~2 min)
+python -m unittest discover -s tests -v   # 21 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/validation/` (`report.json`, `summary.csv`, `fig_validation.png`) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
 
 ---
 
@@ -191,6 +194,87 @@ The Period Eye's surprise-ranked selection **did not beat uniform random revisit
 
 ---
 
+## Step 2 — three follow-up experiments
+
+### Step 2a · The Curator — who gets replayed?
+
+*Command:* `python -m atelier.curator` (5 seeds, ~7 min) → [`results/curator/`](results/curator/)
+
+Step 1's falsifier said: the reservoir wins because it replays **during** every step. So here **every** replay arm interleaves replay (half of every batch = 64 current + 64 replay plates; compute-matched with naive). The only thing that changes is *who gets replayed*: uniform random samples of 300 / 600 / 2,000 seen plates; a Curator that selects per-room **k-center coverage** (extremes, the avant-garde) or per-room **k-means prototypes** (typical works, the academy); or **the whole archive**.
+
+<p align="center"><img src="results/curator/fig_curator.png" alt="Step 2a: curated replay pools vs random pools" width="920"></p>
+
+| Arm (all interleaved, compute-matched) | Old rooms 0–4 MSE | All rooms 0–5 MSE | Plate memory |
+|---|---:|---:|---:|
+| When learned (floor) | **0.0052 ± 0.0002** | 0.0063 ± 0.0002 | — |
+| Naive sequential (no replay) | 0.0283 ± 0.0007 | 0.0256 ± 0.0006 | — |
+| Reservoir · 300 | 0.0091 ± 0.0002 | 0.0097 ± 0.0002 | 0.24 MB |
+| Reservoir · 600 | 0.0077 ± 0.0002 | 0.0085 ± 0.0002 | 0.47 MB |
+| Reservoir · 2,000 | 0.0066 ± 0.0002 | 0.0076 ± 0.0002 | 1.57 MB |
+| Curator k-center · 300 | 0.0109 ± 0.0002 | 0.0113 ± 0.0002 | 0.24 MB |
+| Curator k-center · 600 | 0.0097 ± 0.0003 | 0.0103 ± 0.0003 | 0.47 MB |
+| Curator k-center · 1,200 | 0.0083 ± 0.0002 | 0.0090 ± 0.0002 | 0.94 MB |
+| Curator k-means · 300 | 0.0087 ± 0.0002 | 0.0094 ± 0.0002 | 0.24 MB |
+| Curator k-means · 600 | 0.0076 ± 0.0002 | 0.0084 ± 0.0002 | 0.47 MB |
+| **Archive · all seen (≤ 30,000)** | **0.0062 ± 0.0002** | 0.0072 ± 0.0002 | 23.52 MB |
+
+*(Joint oracle for reference, from Step 1: 0.0055 ± 0.0002 on old rooms.)*
+
+- **Interleaving earns the retention claim back.** The full archive replayed interleaved reaches **0.0062 ± 0.0002** — 95.4% of the forgetting gap avoided, **within 0.0007 of the joint oracle**, beating the 2,000-plate reservoir in **5/5 seeds** (p = 0.0001). Every replay arm beats naive 5/5 seeds.
+- **Pool size is the lever; curation is not.** k-means prototypes edge random only at 300 (0.0087 vs 0.0091, 5/5 seeds, p = 0.0055) and tie at 600 (4/5 seeds, p = 0.107); neither comes near the 2,000-plate reservoir. **k-center coverage of the extremes is worse than random** at equal size (600: 0.0097 vs 0.0077, 0/5 seeds, p < 0.0001) — the same lesson as surprise selection: extremes are not coverage. *In art-history terms: the academy picks typical works, the avant-garde picks the extremes, and typical works replay better.*
+- **What the 23.5 MB archive buys over a 1.6 MB reservoir is 0.0004 MSE** (5/5 seeds, p = 0.0001). The archive's case remains zero-loss + recoverability, not retention-per-byte.
+
+### Step 2b · Protocol check — open-book vs closed-book, and partial cues
+
+*Command:* `python -m atelier.protocol` (5 seeds, ~1 min) → [`results/protocol/`](results/protocol/)
+
+600 archived probes (100 per room) — plates the learner has actually seen. **Closed-book** = the Hand alone. **Open-book** = retrieve the nearest archived plate by frozen-Eye latent. Cues: the probe with a centre hole (8×8 or 16×16) or its lower half missing.
+
+<p align="center"><img src="results/protocol/fig_protocol.png" alt="Step 2b: open-book vs closed-book on archived probes and cues" width="920"></p>
+
+| Protocol (old rooms 0–4) | MSE | Top-1 recall |
+|---|---:|---:|
+| Closed-book · naive (Hand alone after 5 rooms) | 0.0292 ± 0.0006 | — |
+| Closed-book · after Salon | **0.0073 ± 0.0002** | — |
+| **Open-book · exact plate** | **0.0000 ± 0.0000** | **100.0%** |
+| Open-book · cue with centre hole 8×8 (8% missing) | 0.0232 ± 0.0035 | 37.3% ± 4.3 |
+| Open-book · cue with centre hole 16×16 (33% missing) | 0.1183 ± 0.0054 | 3.5% ± 0.4 |
+| Open-book · cue = lower half missing (50% missing) | 0.1717 ± 0.0091 | 0.2% ± 0.1 |
+| Closed-book completion from half-plate cue (naive → after Salon) | 0.1465 → 0.1292 | — |
+
+- **Open-book memory is exact.** Retrieve an archived plate from its own latent among 30,000: **top-1 100%, MSE 0.0000**. Closed-book on the same probes: 0.0292 naive → 0.0073 after Salon. The open-book / closed-book distinction is real and measurable.
+- **Partial cues fail in v0.** The frozen Eye is a reconstruction encoder, not an associative memory: hiding 8% of the plate drops top-1 self-recall to 37%; hiding half gives 0.2%. The Hand cannot inpaint a half-plate cue either (0.13–0.15). **Cue-based recall is v0's clearest failure** — it needs a real associative readout (fast-weight Hand), not more selection tricks.
+
+### Step 2c · Horizon scaling — the Long Exhibition (14 rooms, no resets)
+
+*Command:* `python -m atelier.horizon` (3 seeds, ~2 min) → [`results/horizon/`](results/horizon/)
+
+Fifteen conventions of the same garments: Academy, tilts ±18° / ±36°, zooms 1.25× / 1.5× / 1.75× and 0.72×, mosaics 7×7 and 4×4, negative, gamma wash, faded print, shift — **14 rooms in sequence, no resets**. Closed-book error is averaged over *all previous rooms* after each new room.
+
+<p align="center"><img src="results/horizon/fig_horizon.png" alt="Step 2c: horizon scaling over 14 rooms and recovery by horizon" width="920"></p>
+
+| Rooms learned | Naive, old-room MSE | Reservoir 2,000, old-room MSE | Joint oracle, old-room MSE |
+|---:|---:|---:|---:|
+| 1 | 0.0149 ± 0.0007 | 0.0097 ± 0.0002 | 0.0088 ± 0.0003 |
+| 4 | 0.0128 ± 0.0004 | 0.0072 ± 0.0002 | 0.0066 ± 0.0002 |
+| 8 | 0.0153 ± 0.0008 | 0.0066 ± 0.0003 | 0.0061 ± 0.0003 |
+| 14 | 0.0161 ± 0.0008 | **0.0069 ± 0.0003** | 0.0059 ± 0.0003 |
+
+- **Interleaved reservoir replay holds flat for 14 rooms** (0.0097 → 0.0069), tracking the joint oracle (0.0059) while naive stays noisy and worse (peaks 0.0284; 0.0161 at room 14).
+- **Recovery keeps working as the horizon grows.** Starting from the forgotten state after **4 / 8 / 14** rooms, six Salon passes close **72.6% ± 0.8% / 85.2% ± 0.6% / 80.0% ± 0.4%** of the gap; the first pass alone closes 56% / 75% / 69% (fixed budget: 300 archived plates per room per pass). No collapse with horizon in this range.
+
+### Step-2 verdict
+
+| Question | Answer |
+|---|---|
+| Does interleaved archive replay match the oracle? | **Yes** — 0.0062, 95.4% of the gap avoided, 0.0007 above oracle, 5/5 seeds. |
+| Does curation beat random? | **No** — k-means ≈ random (tiny edge at 300), k-center worse than random, surprise lost in Step 1. |
+| Is open-book memory exact? | **Yes** — 100% top-1, MSE 0.0000 on archived plates. |
+| Does cue-based recall work? | **No** — 37% top-1 with 8% missing, 0.2% with half missing. This is the v1 target. |
+| Does it survive 14 rooms? | **Yes** — replay stays flat; recovery closes ~80% of the gap at H=14. |
+
+---
+
 ## Repository map
 
 ```
@@ -208,12 +292,18 @@ atelier/
 │   ├── engine.py              ← the loop: errors, training, academy
 │   ├── salon.py               ← Period Eye selection + random control
 │   ├── figures.py             ← catalogue figures (Agg/matplotlib)
-│   ├── run.py                 ← end-to-end CLI (single run)
-│   └── validate.py            ← step-1 validation CLI (5 seeds × 8 arms)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, periods, fisher, ...)
+│   ├── run.py                 ← single-run CLI (the original exhibition)
+│   ├── validate.py            ← step 1: 5 seeds × arms vs oracle / EWC / reservoir
+│   ├── curator.py             ← step 2a: curated interleaved replay pools
+│   ├── protocol.py            ← step 2b: open-book vs closed-book, archived probes + cues
+│   └── horizon.py             ← step 2c: 14-room Long Exhibition, recovery by horizon
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
-│   └── validation/            ← report.json, summary.csv, fig_validation.png
+│   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
+│   ├── curator/               ← step 2a: report.json, summary.csv, fig_curator.png
+│   ├── protocol/              ← step 2b: report.json, summary.csv, fig_protocol.png
+│   └── horizon/               ← step 2c: report.json, summary.csv, fig_horizon.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -221,12 +311,11 @@ atelier/
 
 ## Roadmap
 
-- **Earn back the retention claim (v1).** Validation showed compute-matched reservoir replay (1.6 MB) beating the v0 Salon (23.5 MB archive). Next: interleave replay from the archive *during* every step (matching how reservoir replay wins), replace surprise-ranking with diversity-aware coverage, and compare at matched compute and memory against the same oracle and reservoir baselines.
-- **Schema ≠ renderer.** Split the Hand into a bounded fast-weight associative memory (one-shot binding) plus low-rank adapters on a frozen renderer, and test whether corrections stop interfering.
+- **An associative Hand (v1).** Step 2b's clearest failure: partial cues (37% top-1 with 8% of the plate missing, 0.2% with half missing). Split the Hand into a fast-weight associative memory (one-shot binding, content-addressable lookup) plus low-rank adapters on a frozen renderer, and test cue completion and top-1 recall.
+- **Retention at what cost.** Full archive interleaved beats a 2,000-plate reservoir by 0.0004 MSE for 15× the memory (Step 2a). Study archive compression / motif prototypes and when the zero-loss guarantee is worth its bytes.
 - **Real conventions.** Replace synthetic transforms with actual visual cultures: drawings, photographs, styles across historical periods; larger plates than 28×28.
-- **Open-book protocol.** Consult the archive at test time (retrieval-augmented rendering) and report open-book vs closed-book side by side as originally specified.
-- **Diversity-aware Period Eye.** Cluster/cover in latent space, then prioritize — test whether attention beats random revisit once it stops chasing outliers.
-- **Active gaze.** Let the Period Eye choose what to look at *during* the stream, not only what to re-study.
+- **Open-book at test time, matched.** Step 2b measured retrieval on archived probes; next, retrieval-augmented rendering for held-out plates and open-book vs closed-book side by side in the stream.
+- **Attention after coverage.** Surprise and k-center both lost to random replay; try spatial/feature-cluster coverage and active gaze during the stream — against a random-replay control at matched compute.
 - **The Long Studio.** One uninterrupted run over a real camera stream — weeks, not epochs — with the hash chain growing and the schema drifting.
 
 ## License

@@ -18,6 +18,9 @@ dependencies = [
 [project.scripts]
 atelier-run = "atelier.run:main"
 atelier-validate = "atelier.validate:main"
+atelier-curator = "atelier.curator:main"
+atelier-protocol = "atelier.protocol:main"
+atelier-horizon = "atelier.horizon:main"
 
 [build-system]
 requires = ["setuptools>=68"]

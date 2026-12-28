@@ -234,5 +234,47 @@ class ModelEngineTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class Stage2Tests(unittest.TestCase):
+    def test_long_exhibition_periods_are_distinct(self):
+        from atelier.horizon import N_LONG, apply_long_period
+        x = torch.rand(4, 1, 28, 28)
+        y0 = apply_long_period(x, 0)
+        for p in range(N_LONG):
+            yp = apply_long_period(x, p)
+            self.assertEqual(tuple(yp.shape), (4, 1, 28, 28))
+            self.assertGreaterEqual(float(yp.min()), 0.0)
+            self.assertLessEqual(float(yp.max()), 1.0)
+            if p > 0:
+                self.assertGreater(float((yp - y0).abs().mean()), 0.01, f"long period {p}")
+
+    def test_protocol_nearest_returns_closest(self):
+        from atelier.protocol import make_cue, nearest_idx
+        torch.manual_seed(0)
+        z_arch = torch.randn(20, 8)
+        z_query = z_arch[[3, 17, 8]] + 0.01 * torch.randn(3, 8)
+        idx = nearest_idx(z_query, z_arch)
+        self.assertEqual(idx.tolist(), [3, 17, 8])
+        ones = torch.ones(2, 1, 28, 28)
+        half = make_cue(ones, "half")
+        self.assertEqual(float(half[:, :, :14].sum()), float(14 * 28 * 2))
+        self.assertEqual(float(half[:, :, 14:].sum()), 0.0)
+        hole = make_cue(ones, "hole8")
+        self.assertEqual(float(hole[:, :, 10:18, 10:18].sum()), 0.0)
+
+    def test_curator_selection_helpers(self):
+        from atelier.curator import select_kcenter, select_kmeans, select_reservoir
+        rng = np.random.default_rng(0)
+        lat = rng.normal(size=(200, 16)).astype(np.float32)
+        per = np.repeat([0, 1], 100)
+        idx = select_kcenter(lat, per, 10)
+        self.assertEqual(len(idx), 10)
+        self.assertEqual(int((per[idx] == 0).sum()), 5)
+        self.assertEqual(len(set(idx.tolist())), 10)
+        idxm = select_kmeans(lat, per, 10, seed=1)
+        self.assertGreater(len(idxm), 0)
+        self.assertLessEqual(len(idxm), 10)
+        self.assertEqual(len(select_reservoir(200, 10, np.random.default_rng(2))), 10)
+
+
 if __name__ == "__main__":
     unittest.main()

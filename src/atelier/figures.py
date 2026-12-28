@@ -244,6 +244,207 @@ def fig_validation(out_dir: Path, agg_result: dict):
     plt.close(fig)
 
 
+def fig_curator(out_dir: Path, agg_result: dict):
+    """Stage-2 figure: curated replay pool sizes vs closed-book error."""
+    agg = agg_result["aggregates"]
+    order = [a for a in ["archive_30k", "curator_kmeans_600", "curator_kcenter_1200",
+                         "curator_kcenter_600", "curator_kcenter_300",
+                         "reservoir_2000", "reservoir_600", "reservoir_300", "naive"]
+             if a in agg]
+    palette = {"naive": PERIOD_COLORS[1], "reservoir": PERIOD_COLORS[0],
+               "kcenter": PERIOD_COLORS[4], "kmeans": PERIOD_COLORS[5],
+               "all": PERIOD_COLORS[3]}
+    from matplotlib.patches import Patch
+
+    fig, ax = _new_fig(figsize=(11.6, 6.4))
+    _style(ax)
+    ys = np.arange(len(order))[::-1]
+    means = [agg[a]["old"]["mean"] for a in order]
+    stds = [agg[a]["old"]["std"] for a in order]
+    colors = [palette[agg[a]["family"]] for a in order]
+    ax.barh(ys, means, xerr=stds, color=colors, height=0.66, capsize=3,
+            error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    labels = []
+    for a in order:
+        if agg[a]["family"] == "naive":
+            labels.append("Naive sequential\n(no replay)")
+        else:
+            labels.append(f"{agg[a]['label']}\n{agg[a]['memory_mb']:.2f} MB of plates")
+    for y, m, s in zip(ys, means, stds):
+        ax.text(m + s + 0.0008, y, f"{m:.4f} ± {s:.4f}", va="center", ha="left",
+                fontsize=9.2, color=INK, family="monospace")
+    ax.set_yticks(ys)
+    ax.set_yticklabels(labels, fontsize=9.2, color=INK)
+    ax.grid(axis="x", color=GRID, lw=0.8)
+    ax.grid(axis="y", visible=False)
+    if "when_learned" in agg:
+        floor = agg["when_learned"]["old"]["mean"]
+        ax.axvline(floor, color=INK, ls=":", lw=1.4, alpha=0.65, zorder=2)
+        ax.text(floor + 0.0003, ys.max() + 0.42, f"when learned  {floor:.4f}",
+                color=INK, fontsize=8.6, va="bottom", alpha=0.8)
+    ax.set_xlim(0, max(m + s for m, s in zip(means, stds)) * 1.42)
+    ax.set_xlabel("closed-book MSE on old rooms 0–4  (lower is better)",
+                  fontsize=9.8, color=INK)
+    n = len(agg_result["config"]["seeds"])
+    ax.set_title(f"Step 2a — the Curator: what gets replayed?  ({n} seeds, mean ± std)",
+                 loc="left", fontsize=13.5, fontweight="bold", color=INK, pad=14)
+    handles = [
+        Patch(color=palette["reservoir"], label="Reservoir replay (random pool)"),
+        Patch(color=palette["kcenter"], label="Curator k-center (coverage of extremes)"),
+        Patch(color=palette["kmeans"], label="Curator k-means (prototypes)"),
+        Patch(color=palette["all"], label="Full archive, uniform"),
+        Patch(color=palette["naive"], label="Naive"),
+    ]
+    ax.legend(handles=handles, loc="lower right", fontsize=8.2, frameon=False)
+    fig.tight_layout()
+    fig.savefig(out_dir / "fig_curator.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
+def fig_protocol(out_dir: Path, agg_result: dict):
+    """Step-2a figure: open-book vs closed-book on archived probes and partial cues."""
+    mse = agg_result["mse"]
+    recall = agg_result["recall"]
+
+    fig, axes = _new_fig(1, 2, figsize=(13.8, 5.7),
+                         gridspec_kw={"width_ratios": [1.16, 1.0]})
+
+    # ---- (a) old-room probe MSE: closed-book drift vs open-book exact ------
+    ax = axes[0]
+    _style(ax)
+    order = ["open_exact", "closed_recovered", "closed_naive",
+             "closed_cue_half_recovered", "closed_cue_half_naive"]
+    labels = {
+        "open_exact": "Open-book · exact plate\n(retrieve from archive)",
+        "closed_recovered": "Closed-book · after Salon\n(Hand alone)",
+        "closed_naive": "Closed-book · naive\n(Hand alone, after 5 rooms)",
+        "closed_cue_half_recovered": "Closed-book completion\nhalf-plate cue, after Salon",
+        "closed_cue_half_naive": "Closed-book completion\nhalf-plate cue, naive",
+    }
+    colors = {"open_exact": "#2a9d8f", "closed_recovered": PERIOD_COLORS[4],
+              "closed_naive": PERIOD_COLORS[1], "closed_cue_half_recovered": PERIOD_COLORS[3],
+              "closed_cue_half_naive": PERIOD_COLORS[2]}
+    vals, errs = [], []
+    for o in order:
+        if o == "open_exact":
+            vals.append(recall["open_exact"]["mse"]["mean"])
+            errs.append(recall["open_exact"]["mse"]["std"])
+        else:
+            vals.append(mse[o]["old"]["mean"])
+            errs.append(mse[o]["old"]["std"])
+    ys = np.arange(len(order))[::-1]
+    ax.barh(ys, vals, xerr=errs, color=[colors[o] for o in order], height=0.6,
+            capsize=3, error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    for y, v, s in zip(ys, vals, errs):
+        label = f"{v:.4f}" if s == 0 else f"{v:.4f} ± {s:.4f}"
+        if v == 0:
+            label = "0.0000  ·  top-1 100%"
+        ax.text(v + s + 0.0025, y, label, va="center", ha="left",
+                fontsize=8.8, color=INK, family="monospace")
+    ax.set_yticks(ys)
+    ax.set_yticklabels([labels[o] for o in order], fontsize=8.5, color=INK)
+    ax.set_xlim(0, max(v + s for v, s in zip(vals, errs)) * 1.46)
+    ax.set_xlabel("MSE on 600 archived probes, old rooms 0–4  (lower is better)",
+                  fontsize=9.1, color=INK)
+    ax.set_title("(a) Remembering an archived plate", loc="left", fontsize=12,
+                 fontweight="bold", color=INK, pad=10)
+    ax.grid(axis="x", color=GRID)
+    ax.grid(axis="y", visible=False)
+
+    # ---- (b) open-book recall from partial cues ----------------------------
+    ax = axes[1]
+    _style(ax)
+    rorder = ["open_exact", "cue_hole8", "cue_hole16", "cue_half"]
+    rlabels = ["Full plate\n(content address)", "Centre hole 8×8\n(8% missing)",
+               "Centre hole 16×16\n(33% missing)", "Lower half missing\n(50% missing)"]
+    accs = [recall[o]["top1"]["mean"] * 100 for o in rorder]
+    accs_s = [recall[o]["top1"]["std"] * 100 for o in rorder]
+    rcolors = ["#2a9d8f", PERIOD_COLORS[4], PERIOD_COLORS[2], PERIOD_COLORS[5]]
+    xs = np.arange(len(rorder))
+    ax.bar(xs, accs, yerr=accs_s, color=rcolors, width=0.6, capsize=3,
+           error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    for x, a in zip(xs, accs):
+        ax.text(x, a + 4, f"{a:.0f}%", ha="center", va="bottom", fontsize=9.6,
+                color=INK, fontweight="bold")
+    ax.set_xticks(xs)
+    ax.set_xticklabels(rlabels, fontsize=8.3, color=INK)
+    ax.set_ylim(0, 116)
+    ax.set_ylabel("top-1 self-recall from the cue  (%)", fontsize=9.2, color=INK)
+    ax.set_title("(b) Open-book recall from a partial cue", loc="left", fontsize=12,
+                 fontweight="bold", color=INK, pad=10)
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n = len(agg_result["config"]["seeds"])
+    fig.suptitle(f"Step 2b — protocol check: open-book memory is exact; partial cues are where v0 fails  "
+                 f"({n} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.3,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_protocol.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
+def fig_horizon(out_dir: Path, agg: dict):
+    """Step-2b figure: Long Exhibition retention and recovery by horizon."""
+    hist = agg["histories"]
+    oracle = agg["oracle_old_curve"]
+    rec = agg["recovery"]
+    res_key = next(k for k in hist if k.startswith("reservoir_"))
+    xs = np.arange(1, len(oracle) + 1)
+
+    fig, axes = _new_fig(1, 2, figsize=(13.8, 5.6))
+
+    # ---- (a) retention as the exhibition lengthens -------------------------
+    ax = axes[0]
+    _style(ax)
+    series = [
+        (res_key, PERIOD_COLORS[4], "Reservoir replay · 2,000 (interleaved)", "-"),
+        (oracle, PERIOD_COLORS[3], "Joint oracle (all 15 at once)", "--"),
+        ("naive", PERIOD_COLORS[1], "Naive sequential", "-"),
+    ]
+    for key, color, label, ls in series:
+        src = oracle if key is oracle else hist[key]
+        m = np.array([src[str(p)]["mean"] for p in xs])
+        s = np.array([src[str(p)]["std"] for p in xs])
+        ax.plot(xs, m, marker="o", ms=3.6, lw=2.0, ls=ls, color=color, label=label, zorder=3)
+        ax.fill_between(xs, np.maximum(m - s, 1e-4), m + s, color=color, alpha=0.14, lw=0)
+    ax.set_yscale("log")
+    ax.set_xticks(xs)
+    ax.set_xlabel("rooms learned (14-room stream, no resets)", fontsize=9.3, color=INK)
+    ax.set_ylabel("closed-book MSE on all previous rooms  (log)", fontsize=9.3, color=INK)
+    ax.set_title("(a) Retention over the Long Exhibition", loc="left", fontsize=12,
+                 fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=8, frameon=False, loc="upper left")
+
+    # ---- (b) recovery gap closed by horizon --------------------------------
+    ax = axes[1]
+    _style(ax)
+    colors = [PERIOD_COLORS[5], PERIOD_COLORS[2], PERIOD_COLORS[1]]
+    for i, (H, d) in enumerate(rec.items()):
+        gaps = d["gap_closed"]
+        passes = np.arange(len(gaps))
+        m = np.array([s["mean"] for s in gaps])
+        s = np.array([s["std"] for s in gaps])
+        ax.plot(passes, m, marker="o", ms=4, lw=2.1, color=colors[i % len(colors)],
+                label=f"forgotten after {H} rooms", zorder=3)
+        ax.fill_between(passes, m - s, m + s, color=colors[i % len(colors)], alpha=0.14, lw=0)
+    ax.axhline(1.0, color=MUTED, ls=":", lw=1.2)
+    ax.set_ylim(-0.03, 1.07)
+    ax.set_xlabel("Salon passes (300 archived plates per room per pass)", fontsize=9.3, color=INK)
+    ax.set_ylabel("fraction of the forgetting gap closed", fontsize=9.3, color=INK)
+    ax.set_title("(b) Recovery from the forgotten state, by horizon", loc="left",
+                 fontsize=12, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=8, frameon=False, loc="lower right")
+
+    n = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 2c — horizon scaling: {len(oracle)} rooms in the Long Exhibition  "
+                 f"({n} seeds, mean ± std)", x=0.012, ha="left", fontsize=15,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_horizon.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

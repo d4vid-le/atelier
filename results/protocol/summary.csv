@@ -1,0 +1,13 @@
+condition,label,metric,mean,std,note
+closed_naive,Closed-book · naive,rendering_mse_probes_old_rooms,0.029171,0.000643,Hand renders an archived probe after the five rooms
+closed_recovered,Closed-book · after Salon,rendering_mse_probes_old_rooms,0.007291,0.000203,same Hand after 6 random Salon passes
+closed_cue_half_naive,Closed-book cue · naive,rendering_mse_probes_old_rooms,0.146515,0.006166,Hand completes a half-missing archived probe (naive final)
+closed_cue_half_recovered,Closed-book cue · after Salon,rendering_mse_probes_old_rooms,0.129250,0.001239,Hand completes a half-missing probe after recovery
+open_exact,Open-book · exact plate,top1_recall_accuracy,1.000000,0.000000,retrieve the archived probe from its own latent (top-1)
+open_exact,Open-book · exact plate,retrieved_plate_mse,0.000000,0.000000,retrieve the archived probe from its own latent (top-1)
+cue_hole8,Open-book cue · hole 8×8,top1_recall_accuracy,0.372667,0.042795,retrieve the full plate from a centre 8×8 hole
+cue_hole8,Open-book cue · hole 8×8,retrieved_plate_mse,0.023174,0.003536,retrieve the full plate from a centre 8×8 hole
+cue_hole16,Open-book cue · hole 16×16,top1_recall_accuracy,0.035000,0.004249,retrieve the full plate from a centre 16×16 hole
+cue_hole16,Open-book cue · hole 16×16,retrieved_plate_mse,0.118256,0.005449,retrieve the full plate from a centre 16×16 hole
+cue_half,Open-book cue · lower half missing,top1_recall_accuracy,0.002000,0.000745,retrieve the full plate from its top half only
+cue_half,Open-book cue · lower half missing,retrieved_plate_mse,0.171696,0.009130,retrieve the full plate from its top half only

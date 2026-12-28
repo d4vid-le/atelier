@@ -569,5 +569,101 @@ class CompressedTests(unittest.TestCase):
         self.assertAlmostEqual(_record_old(ev), 0.02)
 
 
+class LongLifeTests(unittest.TestCase):
+    def test_stream_schedule_and_determinism(self):
+        from atelier.longlife import CHUNKS, STREAM_STEPS, make_stream
+        fake = {"train": {"photo": torch.zeros(50, 3, 64, 64),
+                          "art_painting": torch.zeros(60, 3, 64, 64),
+                          "cartoon": torch.zeros(70, 3, 64, 64),
+                          "sketch": torch.zeros(80, 3, 64, 64)}}
+        s1 = make_stream(fake, 0)
+        self.assertEqual(len(s1), STREAM_STEPS)
+        self.assertEqual([d for d, _ in s1], [d for d, n in CHUNKS for _ in range(n)])
+        self.assertEqual(tuple(s1[0][1].shape), (128,))
+
+    def test_compressed_archive_lossless_roundtrip_and_tamper(self):
+        import shutil
+        from atelier.longlife import CompressedArchive
+        tmp = Path(tempfile.mkdtemp(prefix="atelier-ll-"))
+        try:
+            arch = CompressedArchive(tmp / "cold", reset=True, plate_bytes=12, block_plates=4)
+            rng = np.random.default_rng(0)
+            plates = rng.integers(0, 256, size=(11, 12), dtype=np.uint8)
+            metas = [{"period": i % 4, "label": -1, "source": "test"} for i in range(11)]
+            arch.append_batch(plates[:5], metas[:5])
+            arch.append_batch(plates[5:], metas[5:])
+            arch.flush()
+            v = arch.verify()
+            self.assertTrue(v["ok"])
+            self.assertEqual(v["plates"], 11)
+            self.assertEqual(v["blocks"], 3)               # 4 + 4 + 3
+            self.assertEqual(v["raw_bytes"], 11 * 12)
+            self.assertGreater(v["compressed_bytes"], 0)
+            np.testing.assert_array_equal(arch.plates(), plates)
+            # tamper one compressed byte -> verify must fail (zlib error or hash mismatch)
+            blob = bytearray((tmp / "cold" / "blocks.bin").read_bytes())
+            blob[10] ^= 0xFF
+            (tmp / "cold" / "blocks.bin").write_bytes(bytes(blob))
+            self.assertFalse(arch.verify()["ok"])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class FullPlateTests(unittest.TestCase):
+    def test_cues_and_corruptions_at_256(self):
+        from atelier.fullplate import CUES, CUE_BOXES, corrupt_plates_256, make_cue256
+        x = torch.ones(2, 3, 256, 256)
+        for cue in CUES:
+            c = make_cue256(x, cue)
+            r0, r1, c0, c1 = CUE_BOXES[cue]
+            self.assertEqual(float(c[:, :, r0:r1, c0:c1].sum()), 0.0)
+            self.assertEqual(float(c.sum()), float(2 * 3 * (256 * 256 - (r1 - r0) * (c1 - c0))))
+        gen = torch.Generator().manual_seed(0)
+        out = corrupt_plates_256(x, gen)
+        self.assertEqual(out.shape, x.shape)
+        zero = (out == 0).flatten(1).any(1)
+        self.assertEqual(int(zero.sum()), 2)
+
+    def test_pair_and_plate_bytes(self):
+        from atelier.fullplate import ARCHIVE_BYTES, PAIR_BYTES, RAW_PLATE_BYTES
+        self.assertEqual(PAIR_BYTES, 32768)
+        self.assertEqual(RAW_PLATE_BYTES, 196608)
+        self.assertEqual(ARCHIVE_BYTES, 7993 * 196608)
+
+
+class DemoTests(unittest.TestCase):
+    def test_state_roundtrip_and_image_roundtrip(self):
+        import shutil
+        from atelier.canvas import EyeCanvas, HandAdapter
+        from atelier.demo import PAGE, from_data_url, load_state, save_state, to_data_url
+        from atelier.pacs import CompletionHand64
+        tmp = Path(tempfile.mkdtemp(prefix="atelier-demo-"))
+        try:
+            torch.manual_seed(0)
+            eye, hand = EyeCanvas(), HandAdapter()
+            mlp = CompletionHand64(d=256, hidden=512)
+            mu, sd = torch.randn(1, 256), torch.rand(1, 256) + 0.5
+            p = tmp / "state.npz"
+            n = save_state(p, eye, hand, mlp, mu, sd, {"seed": 0})
+            self.assertGreater(n, 100_000)
+            e2, h2, m2, mu2, sd2, meta = load_state(p, torch.device("cpu"))
+            self.assertEqual(meta["seed"], 0)
+            x = torch.randn(2, 3, 64, 64)
+            with torch.no_grad():
+                self.assertTrue(torch.allclose(eye(x), e2(x), atol=2e-2, rtol=1e-2))
+                z = eye(x)
+                self.assertTrue(torch.allclose(hand(z), h2(z), atol=2e-2, rtol=1e-2))
+                q = torch.randn(2, 256)
+                self.assertTrue(torch.allclose(mlp(q), m2(q), atol=5e-2, rtol=1e-2))
+            self.assertTrue(torch.allclose(mu, mu2) and torch.allclose(sd, sd2))
+            img = torch.rand(3, 64, 64)
+            back = from_data_url(to_data_url(img))
+            self.assertEqual(tuple(back.shape), (3, 64, 64))
+            self.assertLess(float((back - img).abs().max()), 0.01)
+            self.assertIn("/api/complete", PAGE)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

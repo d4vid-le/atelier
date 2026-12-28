@@ -32,6 +32,9 @@ atelier-lean = "atelier.lean:main"
 atelier-longstudio = "atelier.longstudio:main"
 atelier-gaze = "atelier.gaze:main"
 atelier-compressed = "atelier.compressed:main"
+atelier-longlife = "atelier.longlife:main"
+atelier-fullplate = "atelier.fullplate:main"
+atelier-demo = "atelier.demo:main"
 
 [build-system]
 requires = ["setuptools>=68"]

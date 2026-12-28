@@ -428,7 +428,7 @@
   <div class="info-card" id="info-card" aria-live="polite">
     <div class="kicker"><b></b><span id="info-kicker">The engine loop · frozen-canvas studio</span></div>
     <h2 id="info-title">Eye → Hand → frozen TAESD decoder → error → correct</h2>
-    <p id="info-body">What Steps 6–11 actually use on 64×64 PACS plates: EyeCanvas reads a plate; HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space; the drawing is scored against the plate; only the 74k-param Hand is corrected. Click any node for code names, parameter counts and files.</p>
+    <p id="info-body">What Steps 6–15 actually use on 64×64 PACS plates: EyeCanvas reads a plate; HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space; the drawing is scored against the plate; only the 74k-param Hand is corrected. Click any node for code names, parameter counts and files.</p>
     <code id="info-code">src/atelier/canvas.py · train_eye_hand · eval_domains</code>
   </div>
 
@@ -547,7 +547,7 @@
     </div>
 
     <div class="loop-block reveal">
-      <div class="role"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);display:inline-block"></i>The engine · one loop · Steps 6–12</div>
+      <div class="role"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);display:inline-block"></i>The engine · one loop · Steps 6–15</div>
 <pre><span class="m">observe</span> x                                <span class="m"># 64×64 RGB plate, PACS</span>
   E  ← <span class="c">EyeCanvas</span>(x)                     <span class="m"># 170,212 params, frozen after Academy → 4×8×8</span>
   L  ← <span class="c">TAESD.encoder</span>(x)                <span class="m"># 1,222,532 params, frozen teacher → 4×8×8</span>
@@ -1358,12 +1358,165 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 16 · END IN MIND                                                         -->
+<!-- 16 · STEP 13 — THE LONG LIFE                                             -->
+<!-- ===================================================================== -->
+<section id="step13">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">16 · Step 13 — The Long Life (v2.0)</div>
+      <h2>1,000 steps, 128,000 plates, 1.02 MB hot, 47.6 MB lossless cold.</h2>
+      <p class="sub">The Long Studio lives longer: the same 64×64 frozen-canvas studio runs through <b>1,000 continuous steps × 128 plates = 128,000 presentations</b> (~16 passes over the 7,993 PACS train plates) in 20 unequal chunks across five cycles of the four cultures. Four arms: online naive; reservoir 500 (1.02 MB hot); Long Studio (raw hash-chained Archive + Period Eye, Step 10); and <b>Tiered Studio</b> — a bounded 1.02 MB hot pool (250 reservoir pairs + 250 Period-Eye worst-fallen, refreshed every 25 steps) over a lossless <b>zlib-blocked cold Archive</b> (512 plates per block, per-plate SHA-256 chain, verified by decompressing every block). <code>python -m atelier.longlife</code> · 3 seeds, ~2 min.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_longlife.png" alt="Step 13: the Long Life — 1,000 continuous steps, bounded hot memory, lossless cold Archive" loading="lazy">
+      <figcaption><b>The Long Life.</b> Left: closed-book MSE along 1,000 continuous steps (mean over four domains; background bands are the 20 culture chunks). Middle: final error by culture. Right: bytes — 98.22 MB raw Archive vs 47.60 MB lossless zlib cold Archive (2.06×) vs the 1.02 MB hot replay pool.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 13 · final closed-book MSE after 1,000 continuous steps (128,000 plates) · 3 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">Mean of 4 domains</th><th class="num">photo</th><th class="num">art</th><th class="num">cartoon</th><th class="num">sketch</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">Online naive · no memory</td><td class="num">0.01147 ± 0.00003</td><td class="num">0.0098</td><td class="num">0.0133</td><td class="num">0.0150</td><td class="num">0.0078</td></tr>
+          <tr><td class="name">Online reservoir · 500 pairs (1.02 MB)</td><td class="num">0.01171 ± 0.00003</td><td class="num">0.0099</td><td class="num">0.0135</td><td class="num">0.0153</td><td class="num">0.0081</td></tr>
+          <tr><td class="name">Long Studio · raw Archive + Period Eye</td><td class="num good">0.01104 ± 0.00004</td><td class="num">0.0092</td><td class="num">0.0128</td><td class="num">0.0144</td><td class="num">0.0078</td></tr>
+          <tr><td class="name">Tiered Studio · 1.02 MB hot + lossless cold Archive</td><td class="num good">0.01123 ± 0.00005</td><td class="num">0.0093</td><td class="num">0.0129</td><td class="num">0.0147</td><td class="num">0.0080</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Nothing collapses over a long life.</b> After 128,000 presentations (~16 passes) every arm sits between 0.0110 and 0.0117, with late-window (steps 800–1,000) spreads under 0.0002. The recurring chunks keep the problem stable; the Period-Eye arms still win by ~0.0005.</li>
+      <li><b>Bounded hot memory + lossless cold storage works.</b> <code>tiered_studio</code> keeps a 1.02 MB hot replay pool refreshed from the cold Archive and lands at <b>0.0112</b> — within 0.0002 of the full raw-Archive Period Eye (0.0110) and better than naive (0.0115) and plain reservoir (0.0117).</li>
+      <li><b>The cold Archive is lossless and 2.06× smaller.</b> 7,993 plates: <b>98.22 MB raw → 47.60 MB zlib</b> (16 blocks of 512 plates, ~5,955 bytes/plate), SHA-256 chain verified from the decompressed stream on all 3 seeds; the tamper test catches one flipped compressed byte. Hot memory stays 1.02 MB either way.</li>
+      <li><b>A surprise.</b> With cultures recurring many times, plain online naive (0.0115) edges out the 500-pair reservoir (0.0117) by step 1,000 — a uniform reservoir adds little steady-state value here; the Period-Eye scheduling does.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-13 verdict</h3>
+      <p><b style="color:#a5efbb">The Long Life holds:</b> 1,000 steps, 128,000 plates, final MSE 0.0110–0.0117, no collapse. A 1.02 MB hot pool refreshed from a lossless 47.60 MB zlib cold Archive reaches 0.0112, within 0.0002 of the 98.22 MB raw Archive + Period Eye (0.0110). The zero-loss guarantee is kept: blocks decompress byte-exact and the per-plate SHA-256 chain verifies; 2.06× smaller.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 17 · STEP 14 — THE FULL PLATE                                            -->
+<!-- ===================================================================== -->
+<section id="step14">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">17 · Step 14 — The Full Plate (v2.1)</div>
+      <h2>256×256 RGB, close to the native plate.</h2>
+      <p class="sub">PACS images are natively 227×227; Steps 6–13 lived at 64×64 and Step 8 stopped at 128×128. Step 14 runs the same frozen-canvas studio at <b>256×256 RGB</b>: fully-convolutional TAESD canvas (latent 4×32×32 = 4,096 dims), EyeCanvas 170,212 frozen, HandAdapter 74,436 plastic — 32,768 bytes per latent pair, 196,608 bytes per raw plate, 1.57 GB raw Archive accounting. Protocol as in Step 8: naive / joint oracle / 500-pair reservoir (16.4 MB) / Archive replay / recovery from 320 prototypes (10.5 MB), plus held-out completion with CompletionHand64 (4.46M params) from 256×256 cues. <code>python -m atelier.fullplate</code> · 3 seeds, ~23 min.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_fullplate.png" alt="Step 14: the Full Plate — frozen TAESD studio at 256×256 RGB" loading="lazy">
+      <figcaption><b>The Full Plate.</b> Left: closed-book MSE on the old domains at 256×256 (3 seeds, mean ± std). Archive and a 16.4 MB reservoir of 500 latent pairs sit on the floor; naive forgets 1.72×. Right: on held-out plates never in the Archive, CompletionHand64 beats v0 from every 256×256 cue — 0.009 / 0.020 / 0.038 against a 0.0049 intact plate.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>A · Closed-book MSE on old domains (photo, art, cartoon) · 256×256 RGB · 3 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">Old domains MSE</th><th class="num">Memory</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num">0.00502 ± 0.00005</td><td class="num">—</td></tr>
+          <tr><td class="name">Joint oracle (all 4 at once)</td><td class="num good">0.00458 ± 0.00014</td><td class="num">—</td></tr>
+          <tr><td class="name">Raw Archive replay (all seen, accounting)</td><td class="num">0.00487 ± 0.00011</td><td class="num">1.57 GB</td></tr>
+          <tr><td class="name">Reservoir · 500 pairs</td><td class="num">0.00482 ± 0.00012</td><td class="num">16.4 MB</td></tr>
+          <tr><td class="name">Recovery · 320 prototypes (6 passes from naive)</td><td class="num">0.00501 ± 0.00006</td><td class="num">10.5 MB</td></tr>
+          <tr><td class="name">Naive sequential</td><td class="num bad">0.00864 ± 0.00072</td><td class="num">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>B · Held-out plates (never in the Archive) — completion MSE from 256×256 cues · 3 seeds</caption>
+        <thead>
+          <tr><th>Cue</th><th class="num">render cue latent</th><th class="num">CompletionHand64</th><th class="num">intact plate</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">centre hole 64×64 (6% missing)</td><td class="num">0.0272 ± 0.0000</td><td class="num good">0.0091 ± 0.0002</td><td class="num">0.0049 ± 0.0001</td></tr>
+          <tr><td class="name">centre hole 128×128 (25% missing)</td><td class="num">0.0987 ± 0.0002</td><td class="num good">0.0204 ± 0.0006</td><td class="num">0.0049 ± 0.0001</td></tr>
+          <tr><td class="name">lower half missing (50%)</td><td class="num">0.2134 ± 0.0003</td><td class="num good">0.0383 ± 0.0010</td><td class="num">0.0049 ± 0.0001</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Resolution is a real lever on what the studio can see.</b> Intact old-domain MSE drops from 0.0124 (64×64, Step 6) and 0.0081 (128×128, Step 8) to <b>0.0049</b> at 256×256 — 40% below the 128 result. Naive forgets 1.72× ± 0.15 (vs 1.43× at 128), while the replay arms all land within 0.0003 of the joint oracle (0.0046).</li>
+      <li><b>Recovery still works at 256.</b> 10.5 MB of K = 320 prototypes close <b>82.2% ± 9.7%</b> of the gap in pass 1 and <b>100.3% ± 1.2%</b> after 6 passes; the 16.4 MB reservoir and the 1.57 GB Archive sit within 0.0001 of each other.</li>
+      <li><b>Completion improves where the hole is small or moderate, not when half is gone:</b> 64×64 hole 0.0091 (vs 0.0118 at 128), 128×128 0.0204 (vs 0.0218), lower half 0.0383 (vs 0.0380). For halves the bottleneck is missing information, not pixels; for small holes the 4,096-d cue latent gives the completion MLP real signal.</li>
+      <li><b>Bigger plates are not cheap.</b> Raw history at 256 is 1.57 GB for 7,993 plates; a 500-pair reservoir is 16.4 MB and recovery prototypes 10.5 MB, each 2.6× the 128×128 footprint. The 64×64 studio remains the cheap workhorse; 256×256 is the fidelity mode.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-14 verdict</h3>
+      <p><b style="color:#a5efbb">The Full Plate sees more:</b> intact MSE 0.0049 vs 0.0081 at 128 and 0.0124 at 64; naive forgets 1.72× while Archive 0.0049 / Reservoir 0.0048 sit on the floor. 10.5 MB of prototypes recover 100% of the gap. Held-out completion improves on small and moderate holes (0.0091 vs 0.0118; 0.0204 vs 0.0218); the lower half stays at 0.0383 — information-bound.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 18 · STEP 15 — DRAW FROM A FRAGMENT                                      -->
+<!-- ===================================================================== -->
+<section id="step15">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">18 · Step 15 — Draw from a Fragment (v2.2)</div>
+      <h2>The studio in a local web page.</h2>
+      <p class="sub">One page wraps the 64×64 frozen-canvas studio: paint a fragment with the brush / eraser / colours, or load a held-out PACS plate and hide a 16×16 hole, 32×32 hole, or the lower half. The server runs <b>EyeCanvas → HandAdapter</b> for the blind guess, <b>CompletionHand64</b> for the completion, and — when <code>data/pacs</code> is present — the <b>Step 9 Archive open book</b> (16 nearest raw Archive plates by visible-pixel distance, weighted residual). MSE against the held-out plate is shown on every tile. <code>python -m atelier.demo</code> · weights <code>demo/demo_state.npz</code> (1.43 MB float16).</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/demo_screenshot.png" alt="Draw from a Fragment — the local ATELIER web demo with a held-out cartoon plate, a 32×32 hole, blind Hand, CompletionHand64 and Archive open book" loading="lazy">
+      <figcaption><b>Draw from a Fragment.</b> A held-out cartoon test plate with a 32×32 hole: fragment (left), blind Hand MSE 0.1288, CompletionHand64 MSE 0.0209, and the Archive open book (16 nearest raw plates, weighted residual) — one live round trip in ~0.6 s cold / ~7 ms warm on MPS.</figcaption>
+    </figure>
+
+    <figure class="fig-wide reveal" style="max-width:760px;margin-left:auto;margin-right:auto">
+      <img src="./assets/demo_draw.png" alt="Drawing a fragment from scratch: the studio completes a painted house roof and wall" loading="lazy">
+      <figcaption><b>From scratch.</b> Paint a fragment on the blank 64×64 canvas (a roof and a wall here); the Hand guesses blind, CompletionHand64 turns the strokes into a full plate. Without <code>data/pacs</code> the demo still runs draw-only completion.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 15 · seed-0 retrain with the Step 9 protocol · held-out old-domain MSE</caption>
+        <thead>
+          <tr><th>Cue (64×64)</th><th class="num">render cue latent</th><th class="num">CompletionHand64</th><th class="num">open book · Archive residual</th><th class="num">trim</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">hole 16×16</td><td class="num">0.0333</td><td class="num">0.0153</td><td class="num good">0.0152</td><td class="num">+0.93%</td></tr>
+          <tr><td class="name">hole 32×32</td><td class="num">0.1022</td><td class="num">0.0230</td><td class="num good">0.0218</td><td class="num">+5.25%</td></tr>
+          <tr><td class="name">lower half</td><td class="num">0.2160</td><td class="num">0.0358</td><td class="num good">0.0340</td><td class="num">+4.96%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Exact Step 9 effect, live in the browser.</b> Seed-0 archive-streamed Hand old MSE 0.0124; closed-book CompletionHand64 0.0153 / 0.0229 / 0.0358 → open-book Archive residual 0.0152 / 0.0218 / 0.0340 (+0.93% / +5.25% / +4.96%).</li>
+      <li><b>What ships.</b> <code>EyeCanvas</code> 170,212 + <code>HandAdapter</code> 74,436 + <code>CompletionHand64</code> 525,568 = <b>770,216 params</b>, stored float16 in <b>1.43 MB</b>; TAESD 2.45M frozen from diffusers; the 98.2 MB Archive is built locally from PACS in ~0.3 s when present. <code>python -m atelier.demo --train</code> reproduces <code>results/demo/report.json</code>; <code>--no-pacs</code> runs draw-only.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-15 verdict</h3>
+      <p><b style="color:#a5efbb">The studio has a face.</b> One local page: paint or occlude a plate; blind Hand vs CompletionHand64 vs Archive open book; MSE live. It reproduces the Step 9 open-book trim (+0.9% / +5.2% / +5.0%) from 1.43 MB of shipped weights and runs on CPU or MPS.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 19 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">16 · The end in mind</div>
+      <div class="kicker">19 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -1377,7 +1530,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1.9 — shipped and runnable</div>
+            <div class="tag">In v0–v2.2 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -1395,6 +1548,9 @@
               <li>Step 10: the Long Studio — 200 continuous steps, 25,600 plates, no boundaries; online naive 0.0122, reservoir 0.0117, Long Studio (Archive + Period Eye) 0.0118; Archive grows to 7,647 plates / 94.0 MB, hash chain verified</li>
               <li>Step 11: attention after coverage — k-center coverage + mixup wins at 0.14 MB (0.0140, 50.8% gap avoided vs k-means 31%); active gaze gives no gain</li>
               <li>Step 12: the compressed open book — 0.14–0.59 MB of prototype pairs cannot replace the 98.2 MB Archive at test time: cue completion stays at 0.0155 / 0.0230 / 0.0357 (vs 0.0151 / 0.0218 / 0.0339 for the Archive); intact-plate residuals trim a forgotten Hand by up to 31% of the gap but never restore it</li>
+              <li>Step 13: the Long Life — 1,000 continuous steps / 128,000 plates (~16 passes); 0.0110 raw-Archive Period Eye, 0.0112 with a 1.02 MB hot pool over a 47.60 MB lossless zlib cold Archive (2.06× smaller than 98.22 MB, SHA-256 chain verified)</li>
+              <li>Step 14: the Full Plate at 256×256 RGB — intact MSE 0.0049 (vs 0.0081 at 128), naive forgetting 1.72×, archive 0.0049, completion 0.0091 / 0.0204 / 0.0383 on unseen plates</li>
+              <li>Step 15: Draw from a Fragment — local web demo, 1.43 MB of shipped weights (Eye + Hand + CompletionHand64), live blind vs completed vs Archive open book (seed 0: 0.0153 → 0.0152 / 0.0229 → 0.0218 / 0.0358 → 0.0340)</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1402,10 +1558,10 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>Longer lives: hours-long streams, many passes, real camera input, tiered storage with the zero-loss guarantee</li>
-              <li>Stronger canvas &amp; culture: 256×256 plates, video / 3D, non-PACS art corpora, real-time sketch streams</li>
-              <li>A real demo: wrap the studio + Archive + completion Hand into an interactive “draw from a fragment” camera interface</li>
               <li>A compressed cued open book that actually works: per-cue residuals at archive-free budgets, or a tiny learned inpainter trained on the 98 MB Archive and then shipped alone</li>
+              <li>Hours-long lives: 10× longer streams, tiered compression at scale, and a Period Eye cheaper than a full Archive scan</li>
+              <li>A culture beyond PACS: non-PACS art corpora, video / 3D scenes, real-time sketch or handwriting streams</li>
+              <li>A hosted, camera-ready demo: run the 1.43 MB weights entirely in the browser (WASM / WebGPU) on a live webcam feed</li>
             </ul>
           </div>
         </div>
@@ -1422,7 +1578,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.9 — the Compressed Open Book &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a> (MIT + No Claude) © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v2.2 — the Long Life, the Full Plate &amp; Draw from a Fragment &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a> (MIT + No Claude) © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>
@@ -1431,6 +1587,17 @@
   </div>
 </footer>
 
+<script>
+/* reveal sections even if WebGL / the module never runs */
+(function () {
+  const els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('in')); return; }
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }, { threshold: 0.12 });
+  els.forEach(el => io.observe(el));
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -1938,7 +2105,7 @@ const INFO = {
   default: {
     kicker: 'The engine loop · frozen-canvas studio', color: '#ffb454',
     title: 'Eye → Hand → frozen TAESD decoder → error → correct',
-    body: 'What Steps 6–11 actually use on 64×64 PACS plates: EyeCanvas reads a plate (170,212 params, frozen after the Academy); HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space (74,436 params, the only plastic part); the decoded drawing is scored against the plate; the plate is appended to the Archive; the Hand is corrected by replay. The easel here animates the v0 Fashion-MNIST showcase.',
+    body: 'What Steps 6–15 actually use on 64×64 PACS plates: EyeCanvas reads a plate (170,212 params, frozen after the Academy); HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space (74,436 params, the only plastic part); the decoded drawing is scored against the plate; the plate is appended to the Archive; the Hand is corrected by replay. The easel here animates the v0 Fashion-MNIST showcase.',
     code: 'src/atelier/canvas.py · train_eye_hand · eval_domains',
   },
   eye: {
@@ -2005,7 +2172,7 @@ const MODE_INFO = {
   forgotten: {
     kicker: 'Act II · closed-book · v0 showcase', color: '#ff6b7a',
     title: 'After five rooms — the hand has drifted',
-    body: 'v0 Fashion-MNIST demo (the easel images): one shared 345k Renderer, no archive; each new room overwrites the last. Error on old rooms 0–4 rises from 0.0050 when learned to 0.0297 — 5.9× worse. In the frozen-canvas studio (Steps 6–11) the same drift is gentler: naive 0.0158 vs 0.0124–0.0125 floor.',
+    body: 'v0 Fashion-MNIST demo (the easel images): one shared 345k Renderer, no archive; each new room overwrites the last. Error on old rooms 0–4 rises from 0.0050 when learned to 0.0297 — 5.9× worse. In the frozen-canvas studio (Steps 6–15) the same drift is gentler: naive 0.0158 vs 0.0124–0.0125 floor.',
     code: 'results/report.json · naive_final_mean_old',
   },
   salon: {

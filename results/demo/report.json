@@ -1,0 +1,45 @@
+{
+  "project": "ATELIER",
+  "stage": "step 15 - draw from a fragment demo (v2.2)",
+  "seed": 0,
+  "device": "mps",
+  "weights_bytes": 1431779,
+  "weights_file": "demo/demo_state.npz",
+  "params": {
+    "eye": 170212,
+    "hand": 74436,
+    "completion_mlp": 525568,
+    "canvas_total": 2445063
+  },
+  "old_mse_archive_hand": 0.012391987256705761,
+  "per_domain_old": {
+    "photo": 0.009483943693339825,
+    "art_painting": 0.01308821514248848,
+    "cartoon": 0.014603802934288979,
+    "sketch": 0.0077639683149755
+  },
+  "held_out_cues": {
+    "hole16": {
+      "raw": 0.03327371614674727,
+      "closed_mlp": 0.01530969919015964,
+      "archive_knn_mean16": 0.03940518448750178,
+      "archive_mlp_resid16": 0.015167600164810816,
+      "archive_resid_gain_pct": 0.928163405327768
+    },
+    "hole32": {
+      "raw": 0.10221286863088608,
+      "closed_mlp": 0.022954799234867096,
+      "archive_knn_mean16": 0.04110219453771909,
+      "archive_mlp_resid16": 0.021750650679071743,
+      "archive_resid_gain_pct": 5.2457376929104935
+    },
+    "half": {
+      "raw": 0.2160438448190689,
+      "closed_mlp": 0.035767087092002235,
+      "archive_knn_mean16": 0.04549389456709226,
+      "archive_mlp_resid16": 0.033994524429241814,
+      "archive_resid_gain_pct": 4.955848538073369
+    }
+  },
+  "seconds": 47.49138903617859
+}

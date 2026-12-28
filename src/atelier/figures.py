@@ -984,6 +984,98 @@ def fig_big(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_fullplate(out_dir: Path, agg: dict):
+    """Step-14 figure: the Full Plate (256x256 RGB) - retention and held-out completion."""
+    arms = agg["arms"]
+    held = agg["held_out"]
+    cues = agg["config"]["cues"]
+    cue_labels = {"hole64": "centre hole 64×64\n(6% missing)",
+                  "hole128": "centre hole 128×128\n(25% missing)",
+                  "half": "lower half missing\n(50% missing)"}
+    mb = lambda arm: arms[arm]["memory_bytes"] / 1e6
+    arch_gb = mb("archive_raw") / 1000.0
+
+    fig, axes = _new_fig(1, 2, figsize=(13.9, 5.8))
+
+    # ---- (a) closed-book retention at 256x256 -------------------------------
+    ax = axes[0]
+    _style(ax)
+    order = ["joint_oracle", "archive_raw", "reservoir_500",
+             "recovery_prototypes", "naive"]
+    labels = {"joint_oracle": "Joint oracle\n(all 4 cultures at once)",
+              "archive_raw": f"Archive · raw\n({arch_gb:.2f} GB)",
+              "reservoir_500": f"Reservoir · 500 pairs\n({mb('reservoir_500'):.1f} MB)",
+              "recovery_prototypes": f"Recovery · prototypes\n({mb('recovery_prototypes'):.1f} MB)",
+              "naive": "Naive sequential"}
+    colors = {"joint_oracle": PERIOD_COLORS[5], "archive_raw": PERIOD_COLORS[4],
+              "reservoir_500": "#8391a5",
+              "recovery_prototypes": PERIOD_COLORS[2], "naive": PERIOD_COLORS[1]}
+    ys = np.arange(len(order))[::-1]
+    means = [arms[a]["old"]["mean"] for a in order]
+    stds = [arms[a]["old"]["std"] for a in order]
+    ax.barh(ys, means, xerr=stds, color=[colors[a] for a in order], height=0.62,
+            capsize=3, error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    maxx = max(m + s for m, s in zip(means, stds))
+    for y, m, s in zip(ys, means, stds):
+        ax.text(m + s + maxx * 0.02, y, f"{m:.4f} ± {s:.4f}", va="center",
+                ha="left", fontsize=8.6, color=INK, family="monospace")
+    floor = arms["when_learned"]["old"]["mean"]
+    ax.axvline(floor, color=INK, ls=":", lw=1.4, alpha=0.7, zorder=2)
+    ax.text(floor + maxx * 0.015, ys.max() + 0.42,
+            f"when learned  {floor:.4f}", color=INK, fontsize=8.2, va="bottom", alpha=0.85)
+    ax.set_yticks(ys)
+    ax.set_yticklabels([labels[a] for a in order], fontsize=8.4, color=INK)
+    ax.set_xlim(0, maxx * 1.55)
+    ax.set_xlabel("closed-book MSE on old domains (photo, art painting, cartoon)",
+                  fontsize=9.0, color=INK)
+    ax.set_title("(a) 256×256 RGB: photo → art → cartoon → sketch", loc="left",
+                 fontsize=11.6, fontweight="bold", color=INK, pad=10)
+    ax.grid(axis="x", color=GRID)
+    ax.grid(axis="y", visible=False)
+
+    # ---- (b) held-out completion at 256x256 ---------------------------------
+    ax = axes[1]
+    _style(ax)
+    hmethods = ["raw", "mlp"]
+    hlabels = {"raw": "render cue latent (v0)", "mlp": "completion MLP (v1)"}
+    hcolors = {"raw": "#8a836f", "mlp": PERIOD_COLORS[3]}
+    xs = np.arange(len(cues))
+    n = len(hmethods)
+    w = 0.62 / n
+    for i, m in enumerate(hmethods):
+        vals = [held[c][f"{m}_old"]["mean"] for c in cues]
+        errs = [held[c][f"{m}_old"]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=hcolors[m], label=hlabels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v * 1.14, f"{v:.4f}", ha="center", va="bottom",
+                    fontsize=7.8, color=INK)
+    intact = float(np.mean([held[c]["intact_old"]["mean"] for c in cues]))
+    ax.axhline(intact, color=INK, ls=":", lw=1.4, zorder=2)
+    ax.text(1.0, intact * 0.82, f"intact plate  {intact:.4f}", ha="center",
+            va="top", fontsize=8.2, color=INK)
+    allv = [held[c][f"{m}_old"]["mean"] for m in hmethods for c in cues]
+    ax.set_yscale("log")
+    ax.set_ylim(min(min(allv), intact) * 0.48, max(allv) * 2.1)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylabel("completion MSE vs the full held-out plate  (log)", fontsize=9.0, color=INK)
+    ax.set_title("(b) Unseen plates: completion from 256×256 cues", loc="left",
+                 fontsize=11.6, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.8, frameon=False, loc="upper left")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 14 — The Full Plate (v2.1): frozen TAESD studio at 256×256 RGB  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.6,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_fullplate.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def fig_lean(out_dir: Path, agg: dict):
     """Step-9 figure: mixup-prototype memory curve + matched open-book test-time retrieval."""
     arms = agg["arms"]
@@ -1341,6 +1433,105 @@ def fig_compressed(out_dir: Path, agg: dict):
                  x=0.012, ha="left", fontsize=14.2, fontweight="bold", color=INK, y=0.99)
     fig.tight_layout(rect=(0, 0, 1, 0.945))
     fig.savefig(out_dir / "fig_compressed.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
+def fig_longlife(out_dir: Path, agg: dict):
+    """Step-13 figure: 1,000 continuous steps, bounded hot memory, lossless cold archive."""
+    arms = agg["arms"]
+    cfg = agg["config"]
+    ar = agg["archive"]
+    order = ["online_naive", "online_reservoir", "long_studio", "tiered_studio"]
+    colors = {"online_naive": PERIOD_COLORS[1], "online_reservoir": PERIOD_COLORS[0],
+              "long_studio": PERIOD_COLORS[3], "tiered_studio": PERIOD_COLORS[4]}
+    labels = {"online_naive": "Online naive · no memory",
+              "online_reservoir": "Online reservoir · 500 pairs (1.02 MB)",
+              "long_studio": "Long Studio · raw Archive + Period Eye",
+              "tiered_studio": "Tiered Studio · 1.02 MB hot + lossless cold Archive"}
+    dom_colors = {"photo": PERIOD_COLORS[3], "art_painting": PERIOD_COLORS[1],
+                  "cartoon": PERIOD_COLORS[2], "sketch": PERIOD_COLORS[5]}
+    short = {"photo": "photo", "art_painting": "art", "cartoon": "cartoon", "sketch": "sketch"}
+
+    fig, axes = _new_fig(1, 3, figsize=(16.6, 5.7),
+                         gridspec_kw={"width_ratios": [1.55, 0.95, 0.72]})
+
+    # ---- (a) closed-book MSE along 1,000 steps --------------------------------
+    ax = axes[0]
+    _style(ax)
+    step = 0
+    for dom, n in cfg["chunks"]:
+        ax.axvspan(max(0.5, step), step + n, color=dom_colors[dom], alpha=0.08, lw=0, zorder=0)
+        step += n
+    for arm in order:
+        cur = arms[arm]["curve"]
+        xs = [c["step"] for c in cur]
+        m = np.array([c["mean_all"]["mean"] for c in cur])
+        s = np.array([c["mean_all"]["std"] for c in cur])
+        ax.plot(xs, m, marker="o", ms=3.2, lw=1.9, color=colors[arm], label=labels[arm], zorder=3)
+        ax.fill_between(xs, m - s, m + s, color=colors[arm], alpha=0.14, lw=0)
+    allm = [c["mean_all"]["mean"] for arm in order for c in arms[arm]["curve"]]
+    ax.set_ylim(min(allm) * 0.94, max(allm) * 1.07)
+    ax.set_xlim(0.5, cfg["stream_steps"] + 0.5)
+    ax.set_xlabel(f"stream step · {cfg['batch']} plates/step · {len(cfg['chunks'])} chunks, "
+                  f"5 cycles, no boundaries declared", fontsize=8.6, color=INK)
+    ax.set_ylabel("closed-book MSE  (mean over 4 domains)", fontsize=9.2, color=INK)
+    ax.set_title(f"(a) One uninterrupted life: {cfg['stream_steps']:,} steps · "
+                 f"{cfg['presentations']:,} plates", loc="left", fontsize=11.3,
+                 fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=6.9, frameon=False, loc="best")
+    ax.grid(axis="y", color=GRID)
+
+    # ---- (b) final closed-book MSE by culture --------------------------------
+    ax = axes[1]
+    _style(ax)
+    doms = cfg["cues_domains"]
+    xs = np.arange(len(doms))
+    n = len(order)
+    w = 0.78 / n
+    for i, arm in enumerate(order):
+        vals = [arms[arm]["final"]["domains"][d]["mean"] for d in doms]
+        errs = [arms[arm]["final"]["domains"][d]["std"] for d in doms]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[arm], label=labels[arm],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+    ax.set_yscale("log")
+    ax.set_xticks(xs)
+    ax.set_xticklabels([short[d] for d in doms], fontsize=8.8, color=INK)
+    ax.set_ylabel("final closed-book MSE  (log)", fontsize=9.2, color=INK)
+    ax.set_title("(b) Final error by culture, step 1,000", loc="left", fontsize=11.3,
+                 fontweight="bold", color=INK, pad=10)
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    # ---- (c) storage footprint ------------------------------------------------
+    ax = axes[2]
+    _style(ax)
+    names = ["raw Archive\n(history)", "compressed cold\n(zlib, lossless)", "hot replay pool\n(tiered, 500 pairs)"]
+    vals = [ar["raw_bytes_mean"] / 1e6, ar["cold_compressed_bytes_mean"] / 1e6,
+            ar["hot_bytes"] / 1e6]
+    cols = [PERIOD_COLORS[3], PERIOD_COLORS[4], PERIOD_COLORS[2]]
+    ys = np.arange(len(names))[::-1]
+    ax.barh(ys, vals, color=cols, height=0.58, zorder=3)
+    ax.set_xscale("log")
+    for y, v in zip(ys, vals):
+        ax.text(v * 1.12, y, f"{v:.2f} MB", va="center", ha="left", fontsize=8.2,
+                color=INK, family="monospace")
+    ax.set_yticks(ys)
+    ax.set_yticklabels(names, fontsize=7.8, color=INK)
+    ax.set_xlim(0.4, max(vals) * 6.5)
+    ax.set_xlabel("bytes (log)", fontsize=9.2, color=INK)
+    ax.set_title(f"(c) Footprint: {ar['cold_ratio']:.2f}× lossless,\n"
+                 f"1.02 MB hot", loc="left", fontsize=11.3, fontweight="bold",
+                 color=INK, pad=10)
+    ax.grid(axis="x", color=GRID)
+    ax.grid(axis="y", visible=False)
+
+    n_seeds = len(cfg["seeds"])
+    fig.suptitle(f"Step 13 — The Long Life (v2.0): 1,000 continuous steps, bounded hot memory, "
+                 f"lossless cold Archive  ({n_seeds} seeds, mean ± std)",
+                 x=0.012, ha="left", fontsize=14.2, fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out_dir / "fig_longlife.png", dpi=160, facecolor=PAPER)
     plt.close(fig)
 
 

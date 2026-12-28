@@ -1201,12 +1201,103 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 13 · END IN MIND                                                         -->
+<!-- 13 · STEP 10 — THE LONG STUDIO                                           -->
+<!-- ===================================================================== -->
+<section id="step10">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">13 · Step 10 — The Long Studio (v1.7)</div>
+      <h2>One uninterrupted stream, no task boundaries.</h2>
+      <p class="sub">No rooms, no resets. The frozen-canvas studio (TAESD canvas, taught Eye 170k frozen, plastic Hand 74k, PACS 64×64 RGB) lives through <b>200 continuous steps × 128 plates = 25,600 presentations</b>, wandering across the four visual cultures in 11 unequal chunks — no boundary is ever announced. Three arms: online naive; online reservoir (500 pairs, reservoir sampling); and <b>Long Studio</b> — every new unique plate appended to a hash-chained Archive (raw 64×64 RGB, 12,288 bytes), with the Period Eye scanning the whole Archive every 5 steps and queuing the worst-fallen quarter for interleaved replay. <code>python -m atelier.longstudio</code> · 3 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_long.png" alt="Step 10: the Long Studio — closed-book MSE along one continuous stream" loading="lazy">
+      <figcaption><b>The Long Studio.</b> Left: closed-book MSE (mean over the four domains) along one continuous 200-step stream; background bands are the cultures the stream happens to pass through (no boundaries declared to the learner). Right: final closed-book MSE by culture. Plain online learning never collapses; both memory arms are a little steadier; the Period Eye scheduler ties the reservoir.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 10 · final closed-book MSE after 200 continuous steps · 3 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">Mean of 4 domains</th><th class="num">photo</th><th class="num">art</th><th class="num">cartoon</th><th class="num">sketch</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">Online naive · no memory</td><td class="num">0.0122 ± 0.0002</td><td class="num">0.0101</td><td class="num">0.0137</td><td class="num">0.0156</td><td class="num">0.0093</td></tr>
+          <tr><td class="name">Online reservoir · 500 pairs</td><td class="num good">0.0117 ± 0.0001</td><td class="num">0.0098</td><td class="num">0.0134</td><td class="num">0.0152</td><td class="num">0.0084</td></tr>
+          <tr><td class="name">Long Studio · Archive + Period Eye</td><td class="num good">0.0118 ± 0.0002</td><td class="num">0.0097</td><td class="num">0.0133</td><td class="num">0.0153</td><td class="num">0.0089</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>A continuous life is gentler than rooms.</b> With 15–25-step chunks and cultures recurring, plain online learning tracks the mixture: final mean 0.0122, only 0.0004–0.0005 above the replay arms — no catastrophic collapse. Memory still helps a little: reservoir 0.0117, Long Studio 0.0118.</li>
+      <li><b>The Period Eye as an online scheduler ties the reservoir.</b> Scanning the whole Archive every 5 steps and replaying the worst-fallen quarter gives 0.0118 vs 0.0117 for uniform reservoir replay — parity, not a win (consistent with every earlier selector experiment).</li>
+      <li><b>The Archive grows and stays intact.</b> After 200 steps it held <b>7,647 unique plates</b> (94.0 MB raw), never edited; <code>verify()</code> passed on all 3 seeds (SHA-256 chain). <em>History lives in the archive; online stability lives in a small replay buffer.</em></li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-10 verdict</h3>
+      <p><b style="color:#a5efbb">The Long Studio lives:</b> 200 continuous steps, 25,600 plates, no resets, Archive growing to 7,647 plates / 94.0 MB with a verified hash chain. Online naive does not collapse under recurring cultures (0.0122); reservoir and Period Eye arms sit at 0.0117–0.0118. The Period Eye scheduler works but ties uniform replay — scheduling by error is not a lever here either.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 14 · STEP 11 — ATTENTION AFTER COVERAGE                                  -->
+<!-- ===================================================================== -->
+<section id="step11">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">14 · Step 11 — Attention after coverage (v1.8)</div>
+      <h2>Who gets replayed at ~0.14 MB?</h2>
+      <p class="sub">Step 9 got 31% of the gap from 80 k-means prototypes + mixup (0.14 MB). Can a better <em>selector</em> — coverage or active gaze — push a 0.14 MB budget further, or is k-means the control to beat? Same studio, rooms photo (Academy) → art → cartoon → sketch, mixup replay 64+64 per batch, 15 epochs per room, ~20 prototype pairs per culture (0.14–0.16 MB). <code>python -m atelier.gaze</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_gaze.png" alt="Step 11: prototype selectors at the 0.14 MB budget" loading="lazy">
+      <figcaption><b>Attention after coverage.</b> Closed-book MSE on the old domains for six selectors at the same ~0.14 MB budget (5 seeds, mean ± std). K-center farthest-point coverage + mixup wins at 0.0140 (50.8% of the gap avoided); herding 0.0141; k-means and active gaze sit at 0.0146.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 11 · old-domain closed-book MSE by prototype selector · K = 80 (~0.14–0.16 MB) · 5 seeds</caption>
+        <thead>
+          <tr><th>Selector</th><th class="num">Old domains MSE</th><th class="num">Gap avoided</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num">0.0125 ± 0.0001</td><td class="num">—</td></tr>
+          <tr><td class="name">Joint oracle</td><td class="num">0.0122 ± 0.0001</td><td class="num">—</td></tr>
+          <tr><td class="name">Naive · no replay</td><td class="num bad">0.0158 ± 0.0008</td><td class="num">—</td></tr>
+          <tr><td class="name">Random plates + mixup</td><td class="num">0.0144 ± 0.0002</td><td class="num">38.7% ± 14.5</td></tr>
+          <tr><td class="name">k-center coverage + mixup</td><td class="num good">0.0140 ± 0.0002</td><td class="num good">50.8% ± 8.8</td></tr>
+          <tr><td class="name">Linear herding + mixup</td><td class="num">0.0141 ± 0.0002</td><td class="num">47.9% ± 15.9</td></tr>
+          <tr><td class="name">k-means medoids + mixup (Step 9)</td><td class="num">0.0146 ± 0.0003</td><td class="num">31.2% ± 20.9</td></tr>
+          <tr><td class="name">k-means + active gaze + mixup</td><td class="num">0.0146 ± 0.0003</td><td class="num">32.0% ± 22.5</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Coverage finally wins — once mixup is in the mix.</b> At K = 80, <b>k-center farthest-point coverage</b> reaches 0.0140 (50.8% of the gap) and linear herding 0.0141 (47.9%), both beating k-means medoids (0.0146, 31%) and random plates (0.0144, 39%). Interpolating between <em>extremes</em> covers the latent space better than interpolating between cluster centres. (In Step 2a, without mixup, k-center extremes lost to random — the generator changes the answer.)</li>
+      <li><b>Active gaze does nothing here.</b> Weighting the replay culture by the Hand’s current error on it gives 0.0146 — identical to uniform k-means mixup; the cultures’ prototype errors are too similar for the weighting to matter.</li>
+      <li><b>Size still beats selection.</b> 0.14 MB of coverage-selected mixup prototypes (0.0140, 51%) does not reach 0.59 MB of k-means mixup (0.0133, 74%, Step 9) — but it is the best 0.14 MB recipe so far, ~+20 points over plain k-means.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-11 verdict</h3>
+      <p><b style="color:#a5efbb">Coverage-aware selection helps at ~0.14 MB:</b> k-center coverage + mixup 0.0140 (50.8% of the gap avoided) vs k-means 0.0146 (31%) and random 0.0144 (39%); herding 0.0141 close behind. <b>Active gaze does not help:</b> error-weighted culture replay is identical to uniform. <b>Bytes still matter more</b> (0.59 MB → 0.0133). The secondary thread is closed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 15 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">13 · The end in mind</div>
+      <div class="kicker">15 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -1220,7 +1311,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1.6 — shipped and runnable</div>
+            <div class="tag">In v0–v1.8 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -1235,6 +1326,8 @@
               <li>Step 7: retention per byte — online retention needs ~1–3 MB of latent pairs (0.3 MB hurts), 0.66 MB of prototypes recovers 91% of the gap, the 98 MB raw archive is for history not retention</li>
               <li>Step 8: the Big Canvas at 128×128 RGB — intact MSE 0.0081 (~20.9 dB), naive forgetting 1.43×, archive 0.0081, 4.1 MB reservoir matches floor, completion 0.012 / 0.022 / 0.038 on unseen plates</li>
               <li>Step 9: lean memory &amp; the open book — 0.59 MB mixup prototypes match the 1.02 MB reservoir (74% gap avoided); open-book kNN loses to closed-book completion on unseen plates, trimming 1–5% as a residual</li>
+              <li>Step 10: the Long Studio — 200 continuous steps, 25,600 plates, no boundaries; online naive 0.0122, reservoir 0.0117, Long Studio (Archive + Period Eye) 0.0118; Archive grows to 7,647 plates / 94.0 MB, hash chain verified</li>
+              <li>Step 11: attention after coverage — k-center coverage + mixup wins at 0.14 MB (0.0140, 50.8% gap avoided vs k-means 31%); active gaze gives no gain</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1242,9 +1335,10 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>The Long Studio: one uninterrupted run over a real image stream, no task boundaries, Archive growing, Period Eye scheduling revisits</li>
-              <li>Even leaner / attention after coverage: learned generators or active gaze below 0.14 MB — against random-replay and mixup controls at matched bytes</li>
-              <li>Open-book at test time on a compressed memory, with end-to-end latency under equal budgets</li>
+              <li>A compressed open book: use the 0.14–0.59 MB prototype memory itself as retrieval memory for residual correction (no 98 MB archive at test time)</li>
+              <li>Longer lives: hours-long streams, many passes, real camera input, tiered storage with the zero-loss guarantee</li>
+              <li>Stronger canvas &amp; culture: 256×256 plates, video / 3D, non-PACS art corpora, real-time sketch streams</li>
+              <li>A real demo: wrap the studio + Archive + completion Hand into an interactive “draw from a fragment” camera interface</li>
             </ul>
           </div>
         </div>
@@ -1261,7 +1355,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.6 — Lean Memory &amp; the Open Book &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.8 — the Long Studio &amp; Attention &nbsp;·&nbsp; MIT © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>

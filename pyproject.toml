@@ -29,6 +29,8 @@ atelier-canvas = "atelier.canvas:main"
 atelier-cost = "atelier.cost:main"
 atelier-big = "atelier.big:main"
 atelier-lean = "atelier.lean:main"
+atelier-longstudio = "atelier.longstudio:main"
+atelier-gaze = "atelier.gaze:main"
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -1087,6 +1087,146 @@ def fig_lean(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_long(out_dir: Path, agg: dict):
+    """Step-10 figure: the Long Studio - one uninterrupted stream of visual cultures."""
+    arms = agg["arms"]
+    cfg = agg["config"]
+    dom_colors = {"photo": PERIOD_COLORS[3], "art_painting": PERIOD_COLORS[1],
+                  "cartoon": PERIOD_COLORS[2], "sketch": PERIOD_COLORS[5]}
+    colors = {"online_naive": PERIOD_COLORS[1], "online_reservoir": PERIOD_COLORS[0],
+              "long_studio": PERIOD_COLORS[3]}
+    labels = {"online_naive": "Online naive · no memory",
+              "online_reservoir": "Online reservoir · 500 pairs",
+              "long_studio": "Long Studio · Archive + Period Eye"}
+    short = {"photo": "photo", "art_painting": "art", "cartoon": "cartoon", "sketch": "sketch"}
+
+    fig, axes = _new_fig(1, 2, figsize=(14.2, 5.9),
+                         gridspec_kw={"width_ratios": [1.28, 1.0]})
+
+    # ---- (a) closed-book MSE along the continuous stream ---------------------
+    ax = axes[0]
+    _style(ax)
+    step = 0
+    for dom, n in cfg["chunks"]:
+        ax.axvspan(max(0.5, step), step + n, color=dom_colors[dom], alpha=0.09,
+                   lw=0, zorder=0)
+        ax.text(step + n / 2.0, 0.985, short[dom], transform=ax.get_xaxis_transform(),
+                ha="center", va="top", fontsize=6.3, color=MUTED)
+        step += n
+    for arm in ("online_naive", "online_reservoir", "long_studio"):
+        cur = arms[arm]["curve"]
+        xs = [c["step"] for c in cur]
+        m = np.array([c["mean_all"]["mean"] for c in cur])
+        s = np.array([c["mean_all"]["std"] for c in cur])
+        ax.plot(xs, m, marker="o", ms=3.8, lw=2.1, color=colors[arm], label=labels[arm], zorder=3)
+        ax.fill_between(xs, m - s, m + s, color=colors[arm], alpha=0.15, lw=0)
+    allm = [c["mean_all"]["mean"] for arm in arms.values() for c in arm["curve"]]
+    ax.set_ylim(min(allm) * 0.93, max(allm) * 1.07)
+    ax.set_xlim(0.5, cfg["stream_steps"] + 0.5)
+    ax.set_xlabel("stream step · 128 plates per step · 11 unequal chunks, no boundaries declared",
+                  fontsize=8.9, color=INK)
+    ax.set_ylabel("closed-book MSE  (mean over 4 domains)", fontsize=9.2, color=INK)
+    ax.set_title("(a) One uninterrupted session (200 steps · 25,600 plates)",
+                 loc="left", fontsize=11.6, fontweight="bold", color=INK, pad=16)
+    ax.legend(fontsize=7.6, frameon=False, loc="best")
+    ax.grid(axis="y", color=GRID)
+
+    # ---- (b) final closed-book MSE by domain ---------------------------------
+    ax = axes[1]
+    _style(ax)
+    xs = np.arange(len(cfg["cues_domains"]))
+    n = len(ARMS_ORDER)
+    w = 0.78 / n
+    for i, arm in enumerate(ARMS_ORDER):
+        vals = [arms[arm]["final"]["domains"][d]["mean"] for d in cfg["cues_domains"]]
+        errs = [arms[arm]["final"]["domains"][d]["std"] for d in cfg["cues_domains"]]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[arm], label=labels[arm],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+    ax.set_yscale("log")
+    ax.set_xticks(xs)
+    ax.set_xticklabels([short[d] for d in cfg["cues_domains"]], fontsize=8.8, color=INK)
+    ax.set_ylabel("final closed-book MSE  (log)", fontsize=9.2, color=INK)
+    ax.set_title("(b) Final error by culture", loc="left", fontsize=11.6,
+                 fontweight="bold", color=INK, pad=16)
+    ax.legend(fontsize=7.4, frameon=False, loc="lower right")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(cfg["seeds"])
+    fig.suptitle(f"Step 10 — The Long Studio (v1.7): one continuous life, no resets  "
+                 f"({n_seeds} seeds, mean ± std)", x=0.012, ha="left", fontsize=14.6,
+                 fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_long.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
+ARMS_ORDER = ["online_naive", "online_reservoir", "long_studio"]
+
+
+def fig_gaze(out_dir: Path, agg: dict):
+    """Step-11 figure: prototype selectors at the 0.14 MB budget."""
+    arms = agg["arms"]
+    order = ["naive", "mixup_random_80", "mixup_kcenter_80", "mixup_herding_80",
+             "mixup_kmeans_80", "mixup_active_gaze_80"]
+    labels = {
+        "naive": "Naive · no replay",
+        "mixup_random_80": "Random plates + mixup",
+        "mixup_kcenter_80": "k-center coverage + mixup",
+        "mixup_herding_80": "Linear herding + mixup",
+        "mixup_kmeans_80": "k-means medoids + mixup",
+        "mixup_active_gaze_80": "k-means + active gaze + mixup",
+    }
+    colors = {"naive": PERIOD_COLORS[1], "mixup_random_80": PERIOD_COLORS[0],
+              "mixup_kcenter_80": PERIOD_COLORS[2], "mixup_herding_80": PERIOD_COLORS[4],
+              "mixup_kmeans_80": PERIOD_COLORS[3], "mixup_active_gaze_80": PERIOD_COLORS[5]}
+
+    fig, ax = _new_fig(figsize=(11.4, 5.8))
+    _style(ax)
+    ys = np.arange(len(order))[::-1]
+    means = [arms[a]["old"]["mean"] for a in order]
+    stds = [arms[a]["old"]["std"] for a in order]
+    ax.barh(ys, means, xerr=stds, color=[colors[a] for a in order], height=0.62,
+            capsize=3, error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    lbl = []
+    for a in order:
+        mem = arms[a]["memory_bytes"] / 1e6
+        lbl.append(f"{labels[a]}\n{mem:.2f} MB" if mem > 0 else f"{labels[a]}\n—")
+    ax.set_yticks(ys)
+    ax.set_yticklabels(lbl, fontsize=8.8, color=INK)
+    maxx = max(m + s for m, s in zip(means, stds))
+    for y, m, s in zip(ys, means, stds):
+        ax.text(m + s + maxx * 0.02, y, f"{m:.4f} ± {s:.4f}", va="center",
+                ha="left", fontsize=8.6, color=INK, family="monospace")
+    floor = arms["when_learned"]["old"]["mean"]
+    oracle = arms["joint_oracle"]["old"]["mean"]
+    top = float(ys.max())
+    ax.set_ylim(-0.6, len(order) + 0.62)
+    ax.axvline(floor, color=INK, ls=":", lw=1.4, alpha=0.75, zorder=2)
+    ax.text(floor - maxx * 0.006, top + 0.50, f"when learned  {floor:.4f}",
+            color=INK, fontsize=8.1, va="bottom", ha="right", alpha=0.9)
+    ax.axvline(oracle, color=PERIOD_COLORS[5], ls="--", lw=1.3, alpha=0.8, zorder=2)
+    ax.text(oracle - maxx * 0.006, top + 0.80, f"oracle  {oracle:.4f}",
+            color=PERIOD_COLORS[5], fontsize=8.1, va="bottom", ha="right")
+    ax.axvline(0.0141, color=MUTED, ls="-.", lw=1.3, alpha=0.85, zorder=2)
+    ax.text(0.0141 + maxx * 0.006, top + 0.50,
+            "mixup K=160 · 0.28 MB (Step 9)  0.0141", color=MUTED, fontsize=8.0,
+            va="bottom", ha="left")
+    ax.set_xlim(0, maxx * 1.5)
+    ax.set_xlabel("closed-book MSE on old domains (photo, art painting, cartoon)",
+                  fontsize=9.2, color=INK)
+    n = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 11 — Attention after coverage (v1.8): who gets replayed at ~0.14 MB?  "
+                 f"({n} seeds, mean ± std)", x=0.012, ha="left", fontsize=13.2,
+                 fontweight="bold", color=INK, y=0.985)
+    ax.grid(axis="x", color=GRID)
+    ax.grid(axis="y", visible=False)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(out_dir / "fig_gaze.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

@@ -109,10 +109,12 @@ python -m atelier.canvas       # step 6: the Frozen Canvas — TAESD + Eye + Han
 python -m atelier.cost         # step 7: the Cost of Memory — retention per byte + prototype recovery (~4 min)
 python -m atelier.big          # step 8: the Big Canvas — frozen-canvas studio at 128x128 RGB (~5.5 min, 3 seeds)
 python -m atelier.lean         # step 9: mixup prototypes under 1 MB + matched open-book retrieval (~6 min)
-python -m unittest discover -s tests -v   # 38 tests
+python -m atelier.longstudio   # step 10: the Long Studio — one continuous stream, no task boundaries (~80 s, 3 seeds)
+python -m atelier.gaze         # step 11: attention after coverage — prototype selectors at 0.14 MB (~3 min)
+python -m unittest discover -s tests -v   # 42 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean,longstudio,gaze}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -577,6 +579,72 @@ Same completion MLP (trained on archive corruptions), same held-out plates (old 
 
 ---
 
+## Step 10 — The Long Studio (v1.7): one uninterrupted stream, no task boundaries
+
+*Command:* `python -m atelier.longstudio` (3 seeds, ~80 s) → [`results/longstudio/`](results/longstudio/)
+
+No rooms, no resets. The frozen-canvas studio (TAESD canvas, taught Eye 170k frozen, plastic Hand 74k, PACS 64×64 RGB) lives through **200 continuous steps × 128 plates = 25,600 presentations**, wandering across the four visual cultures in 11 unequal chunks (photo, art, cartoon, sketch, photo, …); no boundary is ever announced.
+
+- **online_naive** — Hand trains on the 128 incoming plates only.
+- **online_reservoir** — 64 incoming + 64 from a 500-pair reservoir (reservoir sampling over unique plates).
+- **long_studio** — every new unique plate is appended to a hash-chained Archive (raw 64×64 RGB, 12,288 bytes); every 5 steps the **Period Eye** scans the whole Archive, measures how far each plate has fallen (current error − error when learned) and queues the worst quarter; each step the Hand trains on 64 incoming + 64 from that queue.
+
+<p align="center"><img src="results/longstudio/fig_long.png" alt="Step 10: the Long Studio — closed-book MSE along one continuous stream" width="920"></p>
+
+| Arm | Final closed-book MSE (mean of 4 domains) | photo | art | cartoon | sketch |
+|---|---:|---:|---:|---:|---:|
+| Online naive · no memory | 0.0122 ± 0.0002 | 0.0101 | 0.0137 | 0.0156 | 0.0093 |
+| Online reservoir · 500 pairs | **0.0117 ± 0.0001** | 0.0098 | 0.0134 | 0.0152 | 0.0084 |
+| Long Studio · Archive + Period Eye | 0.0118 ± 0.0002 | 0.0097 | 0.0133 | 0.0153 | 0.0089 |
+
+- **A continuous life is gentler than rooms.** With 15–25-step chunks and cultures recurring, plain online learning tracks the mixture: final mean 0.0122, only 0.0004–0.0005 above the replay arms — no catastrophic collapse. Memory still helps a little: reservoir 0.0117, Long Studio 0.0118.
+- **The Period Eye as an online scheduler ties the reservoir.** Scanning the whole Archive every 5 steps and replaying the worst-fallen quarter gives 0.0118 vs 0.0117 for uniform reservoir replay — parity, not a win (consistent with every earlier selector experiment).
+- **The Archive grows and stays intact.** After 200 steps it held **7,647 unique plates** (94.0 MB raw), no edits, and `verify()` passed on all 3 seeds (SHA-256 chain). *History lives in the archive; online stability lives in a small replay buffer.*
+
+### Step-10 verdict
+
+| Question | Answer |
+|---|---|
+| Can the studio live without task boundaries? | **Yes** — 200 steps, 25,600 plates, no resets; the Period Eye schedules revisits from the growing Archive. |
+| Does online naive collapse? | **No** — recurring chunks keep it within 0.0004–0.0005 of the memory arms (0.0122 vs 0.0117–0.0118). |
+| Does the Period Eye scheduler beat a reservoir? | **Ties** — 0.0118 vs 0.0117. Scheduling the worst-fallen quarter works, not better than uniform replay. |
+| Archive integrity? | **Verified on all seeds** — 7,647 plates, 94.0 MB raw, hash chain intact. |
+
+---
+
+## Step 11 — Attention after coverage (v1.8): who gets replayed at ~0.14 MB?
+
+*Command:* `python -m atelier.gaze` (5 seeds, ~3 min) → [`results/gaze/`](results/gaze/)
+
+Step 9 got 31% of the gap from 80 k-means prototypes + mixup (0.14 MB). Can a better *selector* — coverage or active gaze — push a 0.14 MB budget further, or is k-means the control to beat? Same studio, rooms photo (Academy) → art → cartoon → sketch, mixup replay 64+64 per batch, 15 epochs per room, ~20 prototype pairs per culture (0.14–0.16 MB).
+
+<p align="center"><img src="results/gaze/fig_gaze.png" alt="Step 11: prototype selectors at the 0.14 MB budget" width="920"></p>
+
+| Selector (K = 80, ~0.14–0.16 MB) | Old domains MSE | Gap avoided |
+|---|---:|---:|
+| When learned (floor) | 0.0125 ± 0.0001 | — |
+| Joint oracle | **0.0122 ± 0.0001** | — |
+| Naive · no replay | 0.0158 ± 0.0008 | — |
+| Random plates + mixup | 0.0144 ± 0.0002 | 38.7% ± 14.5% |
+| **k-center coverage + mixup** | **0.0140 ± 0.0002** | **50.8% ± 8.8%** |
+| Linear herding + mixup | 0.0141 ± 0.0002 | 47.9% ± 15.9% |
+| k-means medoids + mixup (Step 9) | 0.0146 ± 0.0003 | 31.2% ± 20.9% |
+| k-means + active gaze + mixup | 0.0146 ± 0.0003 | 32.0% ± 22.5% |
+
+- **Coverage finally wins — once mixup is in the mix.** At K = 80, **k-center farthest-point coverage** reaches 0.0140 (50.8% of the gap) and linear herding 0.0141 (47.9%), both beating k-means medoids (0.0146, 31%) and random plates (0.0144, 39%). Interpolating between *extremes* covers the latent space better than interpolating between cluster centres. (In Step 2a, without mixup, k-center extremes lost to random — the generator changes the answer.)
+- **Active gaze does nothing here.** Weighting the replay culture by the Hand's current error on it gives 0.0146 — identical to uniform k-means mixup; the cultures' prototype errors are too similar for the weighting to matter.
+- **Size still beats selection.** 0.14 MB of coverage-selected mixup prototypes (0.0140, 51%) doesn't reach 0.59 MB of k-means mixup (0.0133, 74%, Step 9), but it is the best 0.14 MB recipe so far — ~+20 points over plain k-means.
+
+### Step-11 verdict
+
+| Question | Answer |
+|---|---|
+| Does coverage-aware selection help at ~0.14 MB? | **Yes** — k-center coverage + mixup: 0.0140 (50.8% gap avoided) vs k-means 0.0146 (31%) and random 0.0144 (39%). Herding 0.0141 close behind. |
+| Does active gaze help? | **No** — error-weighted culture replay is identical to uniform (0.0146). |
+| Is the secondary thread closed? | **Yes** — at tiny budgets, interpolate between extremes (k-center) rather than centres; bytes still matter more (0.59 MB → 0.0133). |
+
+---
+
 ## Repository map
 
 ```
@@ -606,8 +674,10 @@ atelier/
 │   ├── canvas.py              ← step 6: the Frozen Canvas (frozen TAESD + taught Eye + plastic Hand)
 │   ├── cost.py                ← step 7: the Cost of Memory (retention per byte + prototype recovery)
 │   ├── big.py                 ← step 8: the Big Canvas (128x128 RGB, 3 seeds)
-│   └── lean.py                ← step 9: mixup prototypes + matched open-book test-time retrieval
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, lean, ...)
+│   ├── lean.py                ← step 9: mixup prototypes + matched open-book test-time retrieval
+│   ├── longstudio.py          ← step 10: the Long Studio (200 continuous steps, Archive + Period Eye)
+│   └── gaze.py                ← step 11: attention after coverage (prototype selectors at 0.14 MB)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, lean, longstudio, gaze)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -620,7 +690,9 @@ atelier/
 │   ├── canvas/                ← step 6: report.json, summary.csv, fig_canvas.png
 │   ├── cost/                  ← step 7: report.json, summary.csv, fig_cost.png
 │   ├── big/                   ← step 8: report.json, summary.csv, fig_big.png
-│   └── lean/                  ← step 9: report.json, summary.csv, fig_lean.png
+│   ├── lean/                  ← step 9: report.json, summary.csv, fig_lean.png
+│   ├── longstudio/            ← step 10: report.json, summary.csv, fig_long.png
+│   └── gaze/                  ← step 11: report.json, summary.csv, fig_gaze.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -628,9 +700,10 @@ atelier/
 
 ## Roadmap
 
-- **The Long Studio (v1.7).** One uninterrupted run over a real image stream with no task boundaries: the Hand corrects every batch, the Archive grows, the Period Eye schedules revisits — track retention, recovery and archive integrity across a long continuous session.
-- **Even leaner / attention after coverage.** Mixup prototypes already get 74% of the gap from 0.59 MB (0.14 MB → 31%). Whether a learned generator or coverage-aware / active-gaze selection can go lower — against random-replay and mixup controls at matched bytes — is open.
-- **Matched open-book at test time vs closed-book completion.** Step 9 showed kNN retrieval is worse than the learned Hand on unseen plates and only helps as a residual (1–5%); test retrieval over a compressed (prototype) memory and end-to-end latency under equal budgets.
+- **A compressed open book.** Step 9 tested open-book retrieval against the full 98 MB archive; using the 0.14–0.59 MB prototype memory itself as retrieval memory for residual correction is still untested.
+- **Longer lives.** The Long Studio ran 200 steps; try hours-long streams, many passes, real camera input, and bounded-storage policies (tiered storage without losing the zero-loss guarantee).
+- **Stronger canvas & culture.** Larger pretrained decoders (256×256, video / 3D), non-PACS art corpora, and real-time sketch / handwriting streams.
+- **A real demo.** Wrap the frozen-canvas studio + Archive + completion Hand into a small interactive "draw from a fragment" camera demo.
 
 ## License
 

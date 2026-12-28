@@ -34,6 +34,15 @@ class ArchiveTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="atelier-test-"))
         self.arch = Archive(self.tmp / "archive", reset=True)
 
+    def test_custom_plate_bytes(self):
+        arch = Archive(self.tmp / "big-plates", reset=True, plate_bytes=12)
+        plates = np.arange(36, dtype=np.uint8).reshape(3, 12)
+        arch.append_batch(plates, [{"period": i} for i in range(3)])
+        v = arch.verify()
+        self.assertTrue(v["ok"])
+        self.assertEqual(v["plates"], 3)
+        np.testing.assert_array_equal(arch.plates(), plates)
+
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -484,6 +493,49 @@ class LeanTests(unittest.TestCase):
         train_with_replay(eye, hand, E, L, fn, epochs=1, batch=8, lr=1e-3, seed=0,
                           device=torch.device("cpu"))
         self.assertTrue(any(not torch.equal(b, p.detach()) for b, p in zip(before, hand.parameters())))
+
+
+class LongStudioTests(unittest.TestCase):
+    def test_stream_schedule_is_deterministic(self):
+        from atelier.longstudio import CHUNKS, STREAM_STEPS, make_stream
+        fake = {"train": {"photo": torch.zeros(50, 3, 64, 64),
+                          "art_painting": torch.zeros(60, 3, 64, 64),
+                          "cartoon": torch.zeros(70, 3, 64, 64),
+                          "sketch": torch.zeros(80, 3, 64, 64)}}
+        s1 = make_stream(fake, 0)
+        s2 = make_stream(fake, 0)
+        self.assertEqual(len(s1), STREAM_STEPS)
+        doms = [d for d, _ in s1]
+        expect = [d for d, n in CHUNKS for _ in range(n)]
+        self.assertEqual(doms, expect)
+        self.assertEqual(tuple(s1[0][1].shape), (128,))
+        self.assertEqual(int(s1[0][1].max()) < 50, True)
+        self.assertTrue(torch.equal(s1[100][1], s2[100][1]))
+
+
+class GazeTests(unittest.TestCase):
+    def test_selectors_return_unique_real_plates(self):
+        from atelier.gaze import select_herding, select_kcenter, select_random
+        torch.manual_seed(0)
+        E = torch.randn(60, 4, 8, 8)
+        L = torch.randn(60, 4, 8, 8)
+        for sel in (select_herding, select_kcenter, lambda e, l, m, s: select_random(e, l, m, s)):
+            pe, pl = sel(E, L, 8, 0)
+            self.assertEqual(tuple(pe.shape), (8, 4, 8, 8))
+            self.assertEqual(tuple(pl.shape), (8, 4, 8, 8))
+            for i in range(8):
+                self.assertTrue(bool(torch.any((E == pe[i]).flatten(1).all(1))))
+
+    def test_weighted_mixup_respects_probabilities(self):
+        from atelier.gaze import mixup_fn_weighted
+        torch.manual_seed(0)
+        dE = [torch.zeros(4, 4, 8, 8), torch.ones(4, 4, 8, 8)]
+        dL = [torch.zeros(4, 4, 8, 8), torch.ones(4, 4, 8, 8)]
+        fn = mixup_fn_weighted(dE, dL, lambda: torch.tensor([0.0, 1.0]))
+        re_, rl_ = fn(torch.Generator().manual_seed(1), 32)
+        self.assertEqual(tuple(re_.shape), (32, 4, 8, 8))
+        self.assertEqual(float(re_.min()), 1.0)   # only culture 1 was ever chosen
+        self.assertTrue(torch.equal(re_, rl_))
 
 
 if __name__ == "__main__":

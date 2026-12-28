@@ -1227,6 +1227,123 @@ def fig_gaze(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_compressed(out_dir: Path, agg: dict):
+    """Step-12 figure: can 0.14-0.59 MB of prototypes be the open book at test time?"""
+    arms = agg["arms"]
+    mem = agg["memories"]
+    cfg = agg["config"]
+    intacts = cfg["intact_cfgs"]         # ["kcenter_80", "kmeans_320"]
+    cfg_colors = {"kcenter_80": PERIOD_COLORS[2], "kmeans_320": PERIOD_COLORS[4],
+                  "kmeans_80": PERIOD_COLORS[1], "kcenter_320": PERIOD_COLORS[3]}
+    cfg_short = {"kcenter_80": "k-center 80", "kmeans_80": "k-means 80",
+                 "kmeans_320": "k-means 320", "kcenter_320": "k-center 320"}
+
+    fig, axes = _new_fig(1, 2, figsize=(14.8, 5.9),
+                         gridspec_kw={"width_ratios": [1.0, 1.18]})
+
+    # ---- (a) intact held-out plates: closed Hand vs + prototype residual -----
+    ax = axes[0]
+    _style(ax)
+    groups = [("naive", "naive Hand\n(after rooms)"),
+              ("archive", "archive-streamed\nHand")]
+    n = 1 + len(intacts)
+    w = 0.78 / n
+    ymax = 0.0
+    labels_done = set()
+    for gi, (g, _) in enumerate(groups):
+        base = mem[intacts[0]][f"intact_{g}"]["closed"]
+        pos = gi + (0 - (n - 1) / 2) * w
+        ax.bar(pos, base["mean"], width=w * 0.9, color=PERIOD_COLORS[0],
+               label="closed Hand" if "closed" not in labels_done else None,
+               yerr=base["std"], capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        ax.text(pos, base["mean"], f"{base['mean']:.4f}", ha="center", va="bottom",
+                fontsize=6.8, color=INK)
+        ymax = max(ymax, base["mean"] + base["std"])
+        labels_done.add("closed")
+        for k, c in enumerate(intacts):
+            s = mem[c][f"intact_{g}"]["resid16"]
+            pos = gi + (k + 1 - (n - 1) / 2) * w
+            lbl = (f"+ prototype residual · {cfg_short[c]} "
+                   f"({mem[c]['bytes_mean']/1e6:.2f} MB)")
+            ax.bar(pos, s["mean"], width=w * 0.9, color=cfg_colors[c],
+                   label=lbl if gi == 0 else None,
+                   yerr=s["std"], capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+            ax.text(pos, s["mean"], f"{s['mean']:.4f}", ha="center", va="bottom",
+                    fontsize=6.8, color=INK)
+            ymax = max(ymax, s["mean"] + s["std"])
+    floor = arms["when_learned"]["old"]
+    oracle = arms["joint_oracle"]["old"]
+    ax.axhline(floor["mean"], color=INK, ls=":", lw=1.3, alpha=0.75, zorder=2)
+    ax.axhline(oracle["mean"], color=PERIOD_COLORS[5], ls="--", lw=1.2, alpha=0.8, zorder=2)
+    ax.text(0.012, floor["mean"], f"floor {floor['mean']:.4f}",
+            transform=ax.get_yaxis_transform(), va="bottom", ha="left",
+            fontsize=7.4, color=INK)
+    ax.text(0.012, oracle["mean"], f"oracle {oracle['mean']:.4f}",
+            transform=ax.get_yaxis_transform(), va="bottom", ha="left",
+            fontsize=7.4, color=PERIOD_COLORS[5])
+    ax.set_xticks(np.arange(len(groups)))
+    ax.set_xticklabels([g[1] for g in groups], fontsize=8.8, color=INK)
+    ax.set_ylim(min(floor["mean"], oracle["mean"]) * 0.94, ymax * 1.10)
+    ax.set_ylabel("intact MSE on old domains  (held-out plates)", fontsize=9.2, color=INK)
+    ax.set_title("(a) Held-out intact plates: does prototype memory\ncorrect a drifted Hand?",
+                 loc="left", fontsize=11.2, fontweight="bold", color=INK, pad=12)
+    ax.legend(fontsize=6.9, frameon=False, loc="upper right", ncol=1)
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    # ---- (b) cued completion: gain over closed-book MLP ----------------------
+    ax = axes[1]
+    _style(ax)
+    cues = cfg["cues"]
+    method_specs = [
+        ("kcenter_80", cfg_colors["kcenter_80"], "k-center 80"),
+        ("kmeans_80", cfg_colors["kmeans_80"], "k-means 80"),
+        ("kmeans_320", cfg_colors["kmeans_320"], "k-means 320"),
+        ("kcenter_320", cfg_colors["kcenter_320"], "k-center 320"),
+    ]
+    xs = np.arange(len(cues))
+    n = len(method_specs) + 1
+    w = 0.8 / n
+    series = []
+    for c, color, short in method_specs:
+        series.append((f"+ prototype resid · {short} ({mem[c]['bytes_mean']/1e6:.2f} MB)",
+                       [agg["derived"][f"cue_{q}_{c}_resid_gain_pct"]["mean"] for q in cues],
+                       [agg["derived"][f"cue_{q}_{c}_resid_gain_pct"]["std"] for q in cues],
+                       color))
+    series.append(("+ archive resid (98.2 MB, Step 9)",
+                   [agg["derived"][f"cue_{q}_archive_resid_gain_pct"]["mean"] for q in cues],
+                   [agg["derived"][f"cue_{q}_archive_resid_gain_pct"]["std"] for q in cues],
+                   PERIOD_COLORS[0]))
+    allv = []
+    for j, (label, vals, errs, color) in enumerate(series):
+        pos = xs + (j - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=color, label=label,
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        allv.extend([v + e for v, e in zip(vals, errs)] + [v - e for v, e in zip(vals, errs)])
+    ax.axhline(0.0, color=INK, lw=1.0, alpha=0.8, zorder=2)
+    lo, hi = min(allv + [0.0]), max(allv + [0.0])
+    span = max(hi - lo, 1e-3)
+    ax.set_ylim(lo - 0.14 * span, hi + 0.16 * span)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([f"{q}\n(closed MLP {agg['cue_base'][q]['closed_mlp']['mean']:.4f})"
+                        for q in cues], fontsize=8.8, color=INK)
+    ax.set_ylabel("MSE change vs closed-book MLP  (%)   ← worse · better →",
+                  fontsize=9.2, color=INK)
+    ax.set_title("(b) Held-out cues: residual gain from the compressed open book",
+                 loc="left", fontsize=11.2, fontweight="bold", color=INK, pad=12)
+    ax.legend(fontsize=6.9, frameon=False, loc="best", ncol=1)
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(cfg["seeds"])
+    fig.suptitle(f"Step 12 — The Compressed Open Book (v1.9): 0.14–0.59 MB at test time, "
+                 f"no raw archive  ({n_seeds} seeds, mean ± std)",
+                 x=0.012, ha="left", fontsize=14.2, fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.945))
+    fig.savefig(out_dir / "fig_compressed.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

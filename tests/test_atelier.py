@@ -538,5 +538,36 @@ class GazeTests(unittest.TestCase):
         self.assertTrue(torch.equal(re_, rl_))
 
 
+class CompressedTests(unittest.TestCase):
+    def test_topk_weights_find_exact_match(self):
+        from atelier.compressed import topk_weights
+        db = torch.arange(1, 21, dtype=torch.float32).unsqueeze(1).repeat(1, 8)
+        db[7] = 0.0
+        q = torch.zeros(3, 8)
+        idx, w = topk_weights(q, db, 4)
+        self.assertEqual(tuple(idx.shape), (3, 4))
+        self.assertTrue(bool((idx[:, 0] == 7).all()))
+        self.assertTrue(bool((idx[:, 1:] != 7).all()))
+        self.assertTrue(torch.allclose(w.sum(1), torch.ones(3), atol=1e-5))
+        self.assertTrue(bool((w[:, 0] > w[:, 1]).all()))
+
+    def test_build_memory_counts_and_format(self):
+        from atelier.compressed import DOMS, build_memory
+        torch.manual_seed(0)
+        E = {d: torch.randn(40, 4, 8, 8) for d in DOMS}
+        L = {d: torch.randn(40, 4, 8, 8) for d in DOMS}
+        pe, pl = build_memory("kcenter", 8, E, L, seed=0)
+        self.assertEqual(tuple(pe.shape), (8, 4, 8, 8))
+        self.assertEqual(tuple(pl.shape), (8, 4, 8, 8))
+        pe2, pl2 = build_memory("kmeans", 8, E, L, seed=0)
+        self.assertTrue(4 <= pe2.shape[0] <= 8)
+        self.assertEqual(pe2.shape, pl2.shape)
+
+    def test_derived_gain_sign(self):
+        from atelier.compressed import _record_old
+        ev = {"photo": 0.01, "art_painting": 0.02, "cartoon": 0.03, "sketch": 9.0}
+        self.assertAlmostEqual(_record_old(ev), 0.02)
+
+
 if __name__ == "__main__":
     unittest.main()

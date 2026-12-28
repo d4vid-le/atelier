@@ -426,10 +426,10 @@
   <div class="labels" id="labels"></div>
 
   <div class="info-card" id="info-card" aria-live="polite">
-    <div class="kicker"><b></b><span id="info-kicker">The engine loop</span></div>
-    <h2 id="info-title">Perceive → render → compare → correct → append</h2>
-    <p id="info-body">The Eye looks; the Hand draws; the Connoisseur measures the gap; the Hand is corrected; the plate is appended to the Archive. No epochs. No resets. The record grows; the schema drifts.</p>
-    <code id="info-code">src/atelier/engine.py</code>
+    <div class="kicker"><b></b><span id="info-kicker">The engine loop · frozen-canvas studio</span></div>
+    <h2 id="info-title">Eye → Hand → frozen TAESD decoder → error → correct</h2>
+    <p id="info-body">What Steps 6–11 actually use on 64×64 PACS plates: EyeCanvas reads a plate; HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space; the drawing is scored against the plate; only the 74k-param Hand is corrected. Click any node for code names, parameter counts and files.</p>
+    <code id="info-code">src/atelier/canvas.py · train_eye_hand · eval_domains</code>
   </div>
 
   <div class="hint">drag to orbit · scroll to zoom · click a node</div>
@@ -499,62 +499,65 @@
     <div class="parts">
       <article class="part reveal" style="--dot: var(--cyan)">
         <span class="num">01</span>
-        <div class="role"><i class="dot"></i>The Eye</div>
-        <h3>Frozen encoder</h3>
-        <p>A conv encoder trained once in the Academy and frozen forever. It turns a 28×28 plate into a 96-dimensional latent. The visual vocabulary never changes; everything downstream is allowed to drift.</p>
-        <code>models.py · Eye · 371,456 params — frozen</code>
+        <div class="role"><i class="dot"></i>The Eye · EyeCanvas</div>
+        <h3>Frozen encoder · 170,212 params</h3>
+        <p>Conv 3→32→64→128→4 with GELU, stride 2. A 64×64 RGB plate becomes a 4×8×8 canvas latent (256 numbers). Taught with the Hand in the Academy — 20 epochs on 1,337 PACS photographs, latent distillation from TAESD — then frozen forever.</p>
+        <code>canvas.py · class EyeCanvas · 170,212 params — frozen after Academy</code>
       </article>
 
       <article class="part reveal" style="--dot: var(--amber)">
         <span class="num">02</span>
-        <div class="role"><i class="dot"></i>The Hand · Schema</div>
-        <h3>The only plastic thing</h3>
-        <p>In v0 the Hand is the Renderer’s 345,345 weights: bounded, always provisional, allowed to be wrong. Every correction writes here — and in the full design it is a fast-weight associative memory plus low-rank adapters.</p>
-        <code>models.py · Renderer</code>
+        <div class="role"><i class="dot"></i>The Hand · HandAdapter</div>
+        <h3>The only plastic thing · 74,436 params</h3>
+        <p>A residual adapter: 1×1 (4→64), 3×3 (64→64), 3×3 (64→64), 1×1 (64→4), GELU, <code>z + net(z)</code>. It writes the Eye’s latent into the frozen TAESD canvas’s latent space; Adam 1e-3. Memory replay never touches the Eye or the canvas. (v0 Fashion-MNIST prototype: Eye 371k + Renderer 345k.)</p>
+        <code>canvas.py · class HandAdapter · 74,436 params — the only plastic weights</code>
       </article>
 
       <article class="part reveal" style="--dot: var(--cream)">
         <span class="num">03</span>
-        <div class="role"><i class="dot"></i>The Renderer</div>
-        <h3>Making is mandatory</h3>
-        <p>The schema must <em>draw</em> what it expects — reconstruct the plate from its latent. The loss is pixel error, never a label. Classification hides what you forgot; a drawing exposes it.</p>
-        <code>models.py · Renderer.forward</code>
+        <div class="role"><i class="dot"></i>The Canvas · TAESD decoder</div>
+        <h3>Frozen renderer · 1,222,531 decoder params</h3>
+        <p>The renderer is no longer learned: it is the decoder of TAESD (<code>madebyollin/taesd</code>, 2,445,063 params total), turning a 4×8×8 latent back into a 64×64 RGB drawing. Its encoder (1,222,532 params) is the frozen teacher for latent distillation: <code>L = enc(x)</code>.</p>
+        <code>canvas.py · load_canvas · render_canvas · diffusers AutoencoderTiny</code>
       </article>
 
       <article class="part reveal" style="--dot: var(--coral)">
         <span class="num">04</span>
-        <div class="role"><i class="dot"></i>The Connoisseur</div>
-        <h3>Error, and nothing else</h3>
-        <p>Compares the drawing with the plate: mean squared pixel error. Its verdict drives the correction back to the Hand and triggers the plate’s append to the Archive. No labels. No external reward.</p>
-        <code>engine.py · per_plate_errors</code>
+        <div class="role"><i class="dot"></i>The Connoisseur · error</div>
+        <h3>MSE — in latent space to train, in pixels to judge</h3>
+        <p>Training loss is <code>MSE(Hand(Eye(x)), L)</code> against the frozen TAESD encoder, never a label. Closed-book evaluation decodes the Hand’s latent through the frozen decoder and takes pixel MSE against the plate. On a cue, <code>CompletionHand64</code> (256→512→512→256, 525,568 params) completes the missing part.</p>
+        <code>canvas.py · train_eye_hand · eval_domains · pacs.py · CompletionHand64</code>
       </article>
 
       <article class="part reveal" style="--dot: var(--green)">
         <span class="num">05</span>
         <div class="role"><i class="dot"></i>The Archive · Mnemosyne</div>
-        <h3>Append-only, hash-chained</h3>
-        <p>Every plate the learner ever sees, written as raw bytes to <code>plates.bin</code>; every record’s SHA-256 includes the previous hash. Never edited, never deleted. A one-byte tamper is caught at record 1.</p>
-        <code>archive.py · Archive · 30,000 plates · 23.5 MB</code>
+        <h3>Raw 64×64 RGB · append-only · hash-chained</h3>
+        <p>Every seen plate is written as raw uint8 — <b>12,288 bytes each</b>. The four PACS cultures hold 7,993 train plates = <b>98.2 MB</b> (Steps 6–9); the Long Studio appended 7,647 unique plates = <b>94.0 MB</b> over 200 continuous steps. Each ledger record’s SHA-256 includes the previous hash; <code>verify()</code> catches a one-byte tamper.</p>
+        <code>archive.py · Archive(plate_bytes=12288) · ledger.jsonl + plates.bin</code>
       </article>
 
       <article class="part reveal" style="--dot: var(--violet)">
         <span class="num">06</span>
         <div class="role"><i class="dot"></i>The Period Eye &amp; the Salon</div>
-        <h3>Attention, then re-study</h3>
-        <p>The Period Eye measures how far each plate has <em>fallen</em> — error now minus error the day it was learned — and pulls the worst-fallen plates of every room. The Salon is one correction pass over them: the same step as the stream.</p>
-        <code>salon.py · select_period_eye → engine.py · train_schema</code>
+        <h3>Attention, then replay</h3>
+        <p>The Period Eye scores <em>fall</em> = error now − error when learned. In the Long Studio it scans the whole Archive every 5 steps, queues the worst quarter: 0.0118 vs 0.0117 for a 500-pair reservoir (parity). The Salon is interleaved replay: 64 incoming + 64 replayed, or 6 recovery passes. K = 320 mixup pairs (~0.59 MB) match 1.02 MB reservoir (74% gap avoided); K = 80 k-center (~0.16 MB) reaches 51%.</p>
+        <code>longstudio.py · lean.py · mixup_fn · gaze.py · k-center · cost.py</code>
       </article>
     </div>
 
     <div class="loop-block reveal">
-      <div class="role"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);display:inline-block"></i>The engine · one loop · no training phase</div>
-<pre><span class="m">observe</span> x
-  z  ← <span class="c">Eye</span>(x)                     <span class="m"># frozen: look</span>
-  x̂  ← <span class="a">Hand</span>(z)                   <span class="m"># plastic: draw the guess</span>
-  e  ← ‖x − x̂‖²                   <span class="m"># the Connoisseur: compare</span>
-  <span class="g">Archive.append</span>(x)           <span class="m"># non-destructive write — hash-chained</span>
-  <span class="a">Hand.correct</span>(e)               <span class="m"># bounded, plastic write — the only thing that drifts</span>
-  <span class="v">PeriodEye</span>.schedule(z, e)       <span class="m"># where to look next</span></pre>
+      <div class="role"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px var(--amber);display:inline-block"></i>The engine · one loop · Steps 6–12</div>
+<pre><span class="m">observe</span> x                                <span class="m"># 64×64 RGB plate, PACS</span>
+  E  ← <span class="c">EyeCanvas</span>(x)                     <span class="m"># 170,212 params, frozen after Academy → 4×8×8</span>
+  L  ← <span class="c">TAESD.encoder</span>(x)                <span class="m"># 1,222,532 params, frozen teacher → 4×8×8</span>
+  ẑ  ← <span class="a">HandAdapter</span>(E)                  <span class="m"># 74,436 params, plastic: predicts L</span>
+  ℓ  ← MSE(ẑ, L)                         <span class="m"># the Connoisseur: latent distillation, no labels</span>
+  <span class="a">Hand.correct</span>(ℓ)                       <span class="m"># Adam 1e-3 — only the Hand drifts</span>
+  <span class="g">Archive.append</span>(x)                   <span class="m"># 12,288 raw bytes/plate, SHA-256 chain</span>
+  x̂  ← <span class="g">TAESD.decoder</span>(ẑ)                <span class="m"># 1,222,531 params, frozen canvas → 64×64 RGB</span>
+  e  ← ‖x − x̂‖²                           <span class="m"># closed-book pixel MSE (evaluation)</span>
+  <span class="v">PeriodEye</span>.schedule(archive)            <span class="m"># fall = error now − error when learned</span></pre>
     </div>
   </div>
 </section>
@@ -1292,12 +1295,75 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 15 · END IN MIND                                                         -->
+<!-- 15 · STEP 12 — THE COMPRESSED OPEN BOOK                                  -->
+<!-- ===================================================================== -->
+<section id="step12">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">15 · Step 12 — The Compressed Open Book (v1.9)</div>
+      <h2>Can 0.14–0.59 MB be the open book at test time?</h2>
+      <p class="sub">Step 9 showed the 98.2 MB raw Archive helps held-out cue completion only as a residual trim (+1–5%) on top of the closed-book <code>CompletionHand64</code> MLP. Step 12 asks whether the compressed memory itself — K prototype pairs (E, L), 2,048 bytes each, the same 0.14–0.59 MB that suffices for online replay — can be the open book at test time, with <b>no raw Archive</b>. At test time only the pairs are available: Z<sub>j</sub> = Hand(E<sub>j</sub>), drift residual R<sub>j</sub> = L<sub>j</sub> − Hand(E<sub>j</sub>); k = 16 nearest prototypes in latent space, inverse-distance weighted. <code>python -m atelier.compressed</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_compressed.png" alt="Step 12: the compressed open book — intact-plate correction and cued completion at 0.14–0.59 MB" loading="lazy">
+      <figcaption><b>The compressed open book.</b> Left: held-out intact plates — a forgotten Hand improves slightly with prototype residuals (0.0158 → 0.0153 / 0.0147), an already-retained Hand is hurt; pure prototype retrieval is far worse. Right: residual gain over the closed-book CompletionHand64 on held-out cues — the 98 MB Archive trims 1–5%, every 0.14–0.66 MB prototype memory is flat or slightly negative.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>A · Intact held-out plates — old domains MSE after prototype residual · 5 seeds</caption>
+        <thead>
+          <tr><th>Test-time memory</th><th class="num">Naive Hand (0.0158)</th><th class="num">Archive Hand (0.0124)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">Closed Hand · no lookup</td><td class="num">0.0158 ± 0.0008</td><td class="num">0.0124 ± 0.0001</td></tr>
+          <tr><td class="name">+ residual · k-center 80 (0.16 MB)</td><td class="num">0.0153 ± 0.0004</td><td class="num">0.0128 ± 0.0001</td></tr>
+          <tr><td class="name">+ residual · k-means 320 (0.59 MB)</td><td class="num good">0.0147 ± 0.0003</td><td class="num">0.0126 ± 0.0001</td></tr>
+          <tr><td class="name">Pure prototype teacher retrieval · 320</td><td class="num bad">0.0540 ± 0.0009</td><td class="num bad">0.0522 ± 0.0002</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>B · Cued completion on held-out plates — old domains MSE · 5 seeds (98.2 MB Archive for reference)</caption>
+        <thead>
+          <tr><th>Test-time open book</th><th class="num">Memory</th><th class="num">hole 16×16</th><th class="num">hole 32×32</th><th class="num">half</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">Closed-book CompletionHand64</td><td class="num">—</td><td class="num">0.0153 ± 0.0001</td><td class="num">0.0229 ± 0.0007</td><td class="num">0.0357 ± 0.0005</td></tr>
+          <tr><td class="name">Prototype residual · k-center 80</td><td class="num">0.16 MB</td><td class="num">0.0156 ± 0.0001</td><td class="num">0.0230 ± 0.0007</td><td class="num">0.0358 ± 0.0005</td></tr>
+          <tr><td class="name">Prototype residual · k-means 320</td><td class="num">0.59 MB</td><td class="num">0.0155 ± 0.0002</td><td class="num">0.0230 ± 0.0007</td><td class="num">0.0357 ± 0.0005</td></tr>
+          <tr><td class="name">Prototype residual · k-center 320</td><td class="num">0.66 MB</td><td class="num">0.0155 ± 0.0001</td><td class="num">0.0230 ± 0.0008</td><td class="num">0.0357 ± 0.0005</td></tr>
+          <tr><td class="name">Prototype residual · k-means 80</td><td class="num">0.14 MB</td><td class="num">0.0155 ± 0.0002</td><td class="num">0.0230 ± 0.0008</td><td class="num">0.0357 ± 0.0005</td></tr>
+          <tr><td class="name">Pure prototype teacher kNN16 (k-means 320)</td><td class="num">0.59 MB</td><td class="num bad">0.0527 ± 0.0002</td><td class="num bad">0.0535 ± 0.0004</td><td class="num bad">0.0569 ± 0.0004</td></tr>
+          <tr><td class="name">Raw Archive · MLP + residual16 (Step 9)</td><td class="num">98.2 MB</td><td class="num good">0.0151 ± 0.0001</td><td class="num good">0.0218 ± 0.0002</td><td class="num good">0.0339 ± 0.0001</td></tr>
+          <tr><td class="name">Raw Archive · kNN mean16 (Step 9)</td><td class="num">98.2 MB</td><td class="num">0.0394 ± 0.0001</td><td class="num">0.0411 ± 0.0001</td><td class="num">0.0455 ± 0.0001</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>Prototype memory cannot replace the Archive as an open book for cues.</b> At every budget from 0.14 to 0.66 MB, MLP + prototype residual sits at 0.0155–0.0156 / 0.0230 / 0.0357–0.0358 — flat, selector-independent, and slightly worse than the closed-book MLP on the small hole; pure prototype retrieval is far worse. The archive’s 1–5% residual trim needs residuals computed from <em>real cued plates</em> (98 MB), not 80–320 latent prototypes.</li>
+      <li><b>On intact plates it is a small band-aid, not a restoration.</b> On the forgotten naive Hand, residuals close 13% ± 9% (0.16 MB) and 31% ± 10% (0.59 MB) of the naive gap (0.0158 → 0.0153 / 0.0147); they never reach the floor (0.0125) or the archive-streamed Hand (0.0124). On the already-retained Hand they slightly hurt (0.0124 → 0.0128 / 0.0126).</li>
+      <li><b>The division of labour stands.</b> Tiny prototype memory is for online retention (Steps 9–11: 0.59 MB, 74% gap avoided); raw history is for test-time correction — Step 12 shows the 98 MB Archive still earns its keep there, on cues the closed-book Hand gets wrong.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-12 verdict</h3>
+      <p><b style="color:#ff9c94">The compressed open book is a negative result for cues.</b> 0.14–0.59 MB of prototype pairs leave held-out completion unchanged or slightly worse (0.0155 vs 0.0153; 0.0230 vs 0.0229; 0.0357 vs 0.0357); pure prototype retrieval is 3.5–4× worse. Prototype residuals do trim a forgotten Hand on intact plates (up to 31% of the naive gap) but never restore it. The raw Archive still matters at test time: only its real cued residuals deliver the 1–5% trim.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 16 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">15 · The end in mind</div>
+      <div class="kicker">16 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -1311,7 +1377,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1.8 — shipped and runnable</div>
+            <div class="tag">In v0–v1.9 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -1328,6 +1394,7 @@
               <li>Step 9: lean memory &amp; the open book — 0.59 MB mixup prototypes match the 1.02 MB reservoir (74% gap avoided); open-book kNN loses to closed-book completion on unseen plates, trimming 1–5% as a residual</li>
               <li>Step 10: the Long Studio — 200 continuous steps, 25,600 plates, no boundaries; online naive 0.0122, reservoir 0.0117, Long Studio (Archive + Period Eye) 0.0118; Archive grows to 7,647 plates / 94.0 MB, hash chain verified</li>
               <li>Step 11: attention after coverage — k-center coverage + mixup wins at 0.14 MB (0.0140, 50.8% gap avoided vs k-means 31%); active gaze gives no gain</li>
+              <li>Step 12: the compressed open book — 0.14–0.59 MB of prototype pairs cannot replace the 98.2 MB Archive at test time: cue completion stays at 0.0155 / 0.0230 / 0.0357 (vs 0.0151 / 0.0218 / 0.0339 for the Archive); intact-plate residuals trim a forgotten Hand by up to 31% of the gap but never restore it</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1335,10 +1402,10 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>A compressed open book: use the 0.14–0.59 MB prototype memory itself as retrieval memory for residual correction (no 98 MB archive at test time)</li>
               <li>Longer lives: hours-long streams, many passes, real camera input, tiered storage with the zero-loss guarantee</li>
               <li>Stronger canvas &amp; culture: 256×256 plates, video / 3D, non-PACS art corpora, real-time sketch streams</li>
               <li>A real demo: wrap the studio + Archive + completion Hand into an interactive “draw from a fragment” camera interface</li>
+              <li>A compressed cued open book that actually works: per-cue residuals at archive-free budgets, or a tiny learned inpainter trained on the 98 MB Archive and then shipped alone</li>
             </ul>
           </div>
         </div>
@@ -1355,7 +1422,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.8 — the Long Studio &amp; Attention &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.9 — the Compressed Open Book &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a> (MIT + No Claude) © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>
@@ -1842,12 +1909,12 @@ const salonBeads = makeBeads(salonPath.curve, 9, 0xd2b8ff, 0.07);
 /* labels + info card                                                      */
 /* ====================================================================== */
 const LABELS = [
-  { id: 'eye', text: 'The Eye', color: '#6ee7ff', pos: new THREE.Vector3(-6.5, 3.95, 1.4) },
-  { id: 'hand', text: 'The Hand', color: '#ffb454', pos: new THREE.Vector3(-1.7, 3.75, 2.5) },
-  { id: 'renderer', text: 'The Renderer', color: '#f2e7cf', pos: new THREE.Vector3(2.75, 3.72, 3.15) },
-  { id: 'connoisseur', text: 'The Connoisseur', color: '#ff6b7a', pos: new THREE.Vector3(0.9, 5.95, 0.7) },
-  { id: 'archive', text: 'The Archive', color: '#8ef0aa', pos: new THREE.Vector3(6.4, 0.1, 0.15) },
-  { id: 'periodEye', text: 'The Period Eye', color: '#b58cff', pos: new THREE.Vector3(3.4, 6.52, -1.3) },
+  { id: 'eye', text: 'The Eye · EyeCanvas', color: '#6ee7ff', pos: new THREE.Vector3(-6.5, 3.95, 1.4) },
+  { id: 'hand', text: 'The Hand · HandAdapter', color: '#ffb454', pos: new THREE.Vector3(-1.7, 3.75, 2.5) },
+  { id: 'renderer', text: 'The Canvas · TAESD decoder', color: '#f2e7cf', pos: new THREE.Vector3(2.75, 3.72, 3.15) },
+  { id: 'connoisseur', text: 'The Connoisseur · MSE', color: '#ff6b7a', pos: new THREE.Vector3(0.9, 5.95, 0.7) },
+  { id: 'archive', text: 'The Archive · 64×64 RGB', color: '#8ef0aa', pos: new THREE.Vector3(6.4, 0.1, 0.15) },
+  { id: 'periodEye', text: 'The Period Eye · fall', color: '#b58cff', pos: new THREE.Vector3(3.4, 6.52, -1.3) },
 ];
 const labelLayer = document.getElementById('labels');
 const labelEls = {};
@@ -1869,52 +1936,52 @@ const infoCard = document.getElementById('info-card');
 
 const INFO = {
   default: {
-    kicker: 'The engine loop', color: '#ffb454',
-    title: 'Perceive → render → compare → correct → append',
-    body: 'The Eye looks; the Hand draws; the Connoisseur measures the gap; the Hand is corrected; the plate is appended to the Archive. No epochs. No resets. The record grows; the schema drifts.',
-    code: 'src/atelier/engine.py',
+    kicker: 'The engine loop · frozen-canvas studio', color: '#ffb454',
+    title: 'Eye → Hand → frozen TAESD decoder → error → correct',
+    body: 'What Steps 6–11 actually use on 64×64 PACS plates: EyeCanvas reads a plate (170,212 params, frozen after the Academy); HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space (74,436 params, the only plastic part); the decoded drawing is scored against the plate; the plate is appended to the Archive; the Hand is corrected by replay. The easel here animates the v0 Fashion-MNIST showcase.',
+    code: 'src/atelier/canvas.py · train_eye_hand · eval_domains',
   },
   eye: {
-    kicker: 'The Eye · frozen encoder', color: '#6ee7ff',
-    title: 'A vocabulary that never changes',
-    body: 'A small conv encoder trained once in the Academy and frozen forever. It turns a 28×28 plate into a 96-dimensional latent. The visual vocabulary is won once; everything downstream is allowed to drift.',
-    code: 'src/atelier/models.py · Eye · 371,456 params — frozen',
+    kicker: 'The Eye · EyeCanvas · frozen encoder', color: '#6ee7ff',
+    title: 'A 170k conv encoder, taught once, frozen',
+    body: 'EyeCanvas — 170,212 params: Conv 3→32→64→128→4 with GELU, stride 2. A 64×64 RGB plate becomes a 4×8×8 canvas latent (256 numbers). Taught with the Hand in the Academy: 20 epochs on 1,337 PACS photographs, latent distillation from the frozen TAESD encoder. Then frozen forever (requires_grad=False).',
+    code: 'canvas.py · class EyeCanvas · 170,212 params — frozen after Academy',
   },
   hand: {
-    kicker: 'The Hand · plastic schema', color: '#ffb454',
-    title: 'The only thing that learns — and drifts',
-    body: 'In v0 the Hand is the Renderer’s 345,345 weights: bounded, always provisional, allowed to be wrong. Every correction writes here. In the full design it becomes a fast-weight associative memory plus low-rank adapters on a frozen canvas.',
-    code: 'src/atelier/models.py · Renderer',
+    kicker: 'The Hand · HandAdapter · plastic', color: '#ffb454',
+    title: 'A 74k residual adapter — the only thing that learns',
+    body: 'HandAdapter — 74,436 params: 1×1 (4→64), 3×3 (64→64), 3×3 (64→64), 1×1 (64→4), GELU, z + net(z). It translates the Eye’s latent into the frozen TAESD canvas’s latent space; Adam 1e-3, batch 128 (or 64 incoming + 64 replayed). Memory replay never touches the Eye or the canvas. (v0: the Hand was the 345,345-param Renderer.)',
+    code: 'canvas.py · class HandAdapter · 74,436 params — the only plastic weights',
   },
   renderer: {
-    kicker: 'The Renderer · making is mandatory', color: '#f2e7cf',
-    title: 'It has to draw what it remembers',
-    body: 'The schema must reconstruct the plate from its latent — pixel error is the loss, never a label. Classification hides what you forgot; a drawing exposes it. On the easel: the held-out sneaker in Counter-Mannerism.',
-    code: 'src/atelier/models.py · Renderer.forward',
+    kicker: 'The Canvas · TAESD decoder · frozen renderer', color: '#f2e7cf',
+    title: 'The renderer is a pretrained canvas, not learned here',
+    body: 'TAESD (madebyollin/taesd, AutoencoderTiny: 2,445,063 params). Its encoder (1,222,532 params) gives the teacher latent L = enc(x) for distillation; its decoder (1,222,531 params) is frozen and turns a 4×8×8 latent back into a 64×64 RGB drawing. This easel animates the v0 Fashion-MNIST showcase; in the PACS studio the same role is played by TAESD.decode.',
+    code: 'canvas.py · load_canvas · render_canvas · diffusers AutoencoderTiny',
   },
   connoisseur: {
     kicker: 'The Connoisseur · error', color: '#ff6b7a',
-    title: 'Compare the drawing with the plate',
-    body: 'Mean squared pixel error between drawing and plate. Its verdict drives the correction back to the Hand and triggers the plate’s append to the Archive. No labels. No external reward.',
-    code: 'src/atelier/engine.py · per_plate_errors',
+    title: 'MSE — in latent space to train, in pixels to judge',
+    body: 'Training loss: MSE(Hand(Eye(x)), L) — latent distillation against the frozen TAESD encoder, never a label. Closed-book evaluation: decode Hand(Eye(x)) through the frozen TAESD decoder and take mean squared pixel error against the plate. On a partial cue, CompletionHand64 (256→512→512→256, 525,568 params) completes the missing part.',
+    code: 'canvas.py · train_eye_hand · eval_domains · pacs.py · CompletionHand64',
   },
   archive: {
     kicker: 'The Archive · Mnemosyne', color: '#8ef0aa',
-    title: 'Append-only. Hash-chained. Never edited.',
-    body: 'Every plate ever seen, written as raw bytes — 30,000 plates, 23.5 MB — with a SHA-256 ledger where each record includes the previous hash. verify() recomputes the whole chain; a one-byte tamper is caught at record 1. The record is the memory.',
-    code: 'src/atelier/archive.py · Archive · chain verified',
+    title: 'Raw 64×64 RGB. Append-only. SHA-256 hash-chained.',
+    body: 'Every seen plate is stored as raw uint8 — 12,288 bytes each. The four PACS cultures hold 7,993 train plates = 98.2 MB (Steps 6–9); the Long Studio (Step 10) appended 7,647 unique plates = 94.0 MB over 200 continuous steps. Each ledger record’s SHA-256 includes the previous hash; verify() recomputes the chain (tamper test catches one changed byte).',
+    code: 'archive.py · Archive(plate_bytes=12288) · ledger.jsonl + plates.bin',
   },
   periodEye: {
     kicker: 'The Period Eye · attention', color: '#b58cff',
     title: 'Plates that have fallen furthest',
-    body: 'It looks at every archived plate and measures the fall: error now minus error on the day it was learned. Then it pulls the worst-fallen plates of every room for the Salon. In this run it did not beat random revisit — coverage matters more than surprise.',
-    code: 'src/atelier/salon.py · select_period_eye',
+    body: 'Scores fall = error now − error when learned. In the Long Studio (Step 10) it scanned the whole Archive every 5 steps and queued the worst quarter for replay: 0.0118 vs 0.0117 for a 500-pair reservoir — parity, not a win. Earlier recovery nights also tied or lost to uniform random revisit: coverage matters more than surprise.',
+    code: 'longstudio.py · Period Eye scan · salon.py · select_period_eye',
   },
   salon: {
-    kicker: 'The Salon · re-study', color: '#b58cff',
-    title: 'One night of re-study',
-    body: 'One correction pass over plates pulled from the Archive — the same engine step as the stream. From the fully forgotten state, one night closes 88% of the memory gap. The record never changed; the eye just came back.',
-    code: 'src/atelier/engine.py · train_schema',
+    kicker: 'The Salon · replay / re-study', color: '#b58cff',
+    title: 'Memory cheap enough to keep',
+    body: 'In the frozen-canvas studio a Salon is interleaved replay while learning: 64 incoming + 64 replayed plates per step, or 6 recovery passes from a forgotten Hand. K = 320 mixup prototypes (0.59 MB on average) match a 1.02 MB / 500-pair reservoir — 74% of the gap avoided; K = 80 k-center coverage + mixup gets 51% from ~0.16 MB.',
+    code: 'lean.py · mixup_fn · gaze.py · k-center selectors · cost.py',
   },
 };
 
@@ -1936,21 +2003,21 @@ function showNode(id) {
 const MODE_INFO = {
   loop: INFO.default,
   forgotten: {
-    kicker: 'Act II · closed-book', color: '#ff6b7a',
+    kicker: 'Act II · closed-book · v0 showcase', color: '#ff6b7a',
     title: 'After five rooms — the hand has drifted',
-    body: 'One shared hand, no archive: each new room overwrites the last. Error on old rooms 0–4 rises from 0.0050 when learned to 0.0297 — 5.9× worse. It now draws every old room in the newest hand. The Archive is untouched.',
+    body: 'v0 Fashion-MNIST demo (the easel images): one shared 345k Renderer, no archive; each new room overwrites the last. Error on old rooms 0–4 rises from 0.0050 when learned to 0.0297 — 5.9× worse. In the frozen-canvas studio (Steps 6–11) the same drift is gentler: naive 0.0158 vs 0.0124–0.0125 floor.',
     code: 'results/report.json · naive_final_mean_old',
   },
   salon: {
-    kicker: 'Act III · the Salon', color: '#b58cff',
+    kicker: 'Act III · the Salon · v0 showcase', color: '#b58cff',
     title: 'One night of Salon',
-    body: 'The Period Eye pulls plates that fell furthest from the Archive; the Hand re-studies them. On the easel: the Counter-Mannerism sneaker, closed-book error 0.0502 → 0.0056 after re-study. The record never changed.',
+    body: 'v0 showcase: the Period Eye pulls plates that fell furthest from the Archive; the Hand re-studies them. On the easel: the Counter-Mannerism sneaker, closed-book error 0.0502 → 0.0056 after re-study. In the PACS studio the Salon became interleaved replay of archived plates, reservoirs or mixup prototypes.',
     code: 'results/report.json · recovery',
   },
   after: {
-    kicker: 'After the Salon', color: '#8ef0aa',
+    kicker: 'After the Salon · v0 showcase', color: '#8ef0aa',
     title: 'The archive remembers for it',
-    body: 'Six Salon passes — 1,800 archived plates each — close 88% of the gap from the fully forgotten state: 0.0297 → 0.0079. Forgetting became a maintenance cost, not a loss.',
+    body: 'v0 showcase: six Salon passes — 1,800 archived plates each — close 88% of the gap from the fully forgotten state: 0.0297 → 0.0079. In the frozen-canvas studio, 0.59 MB of mixup prototypes replayed during the stream avoid 74% of the gap (Step 9); open-book retrieval is tested in Step 12.',
     code: 'results/report.json · recovery_period_eye',
   },
 };

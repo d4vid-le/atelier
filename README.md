@@ -10,8 +10,8 @@
 **The 3D architecture page:** [`docs/index.html`](docs/index.html) — open it locally, or see the live GitHub Pages site: <https://d4vid-le.github.io/atelier/>
 
 <p align="center">
-  <a href="docs/index.html"><img src="docs/assets/hero.png" alt="The ATELIER 3D studio: the Eye, the Hand, the Renderer, the Connoisseur, the Archive and the Period Eye around a glowing floor" width="900"></a>
-  <br><sub><em>The 3D studio — click a node, run the loop, let the hand forget, give it one night of Salon.</em></sub>
+  <a href="docs/index.html"><img src="docs/assets/hero.png" alt="The ATELIER 3D studio: the Eye (EyeCanvas), the Hand (HandAdapter), the Canvas (TAESD decoder), the Connoisseur, the Archive and the Period Eye around a glowing floor" width="900"></a>
+  <br><sub><em>The 3D studio — click a node to read its code name, parameter count and role (the easel animates the v0 Fashion-MNIST showcase; the node cards describe the frozen-canvas studio used in Steps 6–12).</em></sub>
 </p>
 
 ---
@@ -63,6 +63,8 @@ flowchart LR
 | **The Period Eye** | `salon.py` · `select_period_eye` | Measures each archived plate's *fall*: error now minus error on the day it was learned. Pulls the worst-fallen plates of every room. |
 | **The Salon** | `engine.py` · `train_schema` | One correction pass over plates pulled from the archive. The same engine step as the stream — no separate training phase. |
 
+**Names and details in the current studio (Steps 6–12, frozen-canvas studio).** The table above is the v0 28×28 Fashion-MNIST prototype. The PACS experiments — and the node cards on the 3D page — use: **`EyeCanvas`** (170,212 params; 64×64 RGB → 4×8×8 latent; frozen after the Academy), **`HandAdapter`** (74,436 params; 1×1–3×3–3×3–1×1 residual adapter, hidden 64; the only plastic weights), the frozen **TAESD canvas** (`madebyollin/taesd`, 2,445,063 params: encoder 1,222,532 = teacher, decoder 1,222,531 = renderer), the latent-MSE **Connoisseur**, the raw-plate SHA-256 **`Archive(plate_bytes=12288)`** (7,993 PACS train plates = 98.2 MB), the **Period Eye** fall scheduler, and the **Salon as replay** (mixup prototypes, reservoirs, or archive). A **`CompletionHand64`** MLP (256→512→512→256, 525,568 params) handles partial-cue completion on held-out plates.
+
 The engine is one loop (`src/atelier/engine.py`):
 
 ```
@@ -111,10 +113,11 @@ python -m atelier.big          # step 8: the Big Canvas — frozen-canvas studio
 python -m atelier.lean         # step 9: mixup prototypes under 1 MB + matched open-book retrieval (~6 min)
 python -m atelier.longstudio   # step 10: the Long Studio — one continuous stream, no task boundaries (~80 s, 3 seeds)
 python -m atelier.gaze         # step 11: attention after coverage — prototype selectors at 0.14 MB (~3 min)
-python -m unittest discover -s tests -v   # 42 tests
+python -m atelier.compressed   # step 12: the Compressed Open Book — 0.14–0.59 MB prototype memory at test time (~6 min, 5 seeds)
+python -m unittest discover -s tests -v   # 45 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean,longstudio,gaze}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean,longstudio,gaze,compressed}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -645,6 +648,54 @@ Step 9 got 31% of the gap from 80 k-means prototypes + mixup (0.14 MB). Can a be
 
 ---
 
+## Step 12 — The Compressed Open Book (v1.9): 0.14–0.59 MB at test time
+
+*Command:* `python -m atelier.compressed` (5 seeds, ~5.5 min) → [`results/compressed/`](results/compressed/)
+
+Step 9 showed the 98.2 MB raw Archive helps held-out cue completion only as a residual correction (+1–5%) on top of the closed-book `CompletionHand64` MLP. Step 12 asks whether the compressed memory itself — K prototype pairs `(E, L)`, 2,048 bytes each, the same 0.14–0.59 MB that suffices for online replay — can be the open book at test time, with **no raw Archive**.
+
+At test time only the prototype pairs are available: `Z_j = Hand(E_j)` and the Hand's drift residual `R_j = L_j − Hand(E_j)`. Retrieval is k = 16 nearest prototypes by squared L2 in the Hand's latent space (inverse-distance weighted, as in Step 9). Two headline memories: k-center coverage at K = 80 (~0.16 MB) and k-means medoids at K = 320 (~0.59 MB); the report and CSV also run k-means 80 (0.14 MB) and k-center 320 (0.66 MB). Same studio, seeds 0–4; the completion MLP protocol is unchanged from Step 9.
+
+<p align="center"><img src="results/compressed/fig_compressed.png" alt="Step 12: the compressed open book — intact-plate correction and cued completion at 0.14–0.59 MB" width="920"></p>
+
+**A · Intact held-out plates (old domains MSE)** — can prototype memory correct a drifted Hand with no re-study?
+
+| Test-time memory | On naive Hand (0.0158) | On archive-streamed Hand (0.0124) |
+|---|---:|---:|
+| No lookup (closed Hand) | 0.0158 ± 0.0008 | 0.0124 ± 0.0001 |
+| + residual · k-center 80 (0.16 MB) | 0.0153 ± 0.0004 | 0.0128 ± 0.0001 |
+| + residual · k-means 320 (0.59 MB) | **0.0147 ± 0.0003** | 0.0126 ± 0.0001 |
+| Pure prototype teacher retrieval · k-means 320 | 0.0540 ± 0.0009 | 0.0522 ± 0.0002 |
+
+*Floor when learned 0.0125 ± 0.0001 · joint oracle 0.0122 ± 0.0001.*
+
+**B · Cued completion on held-out plates (old domains MSE; closed-book MLP = 0.0153 / 0.0229 / 0.0357)**
+
+| Test-time open book | Memory | hole 16×16 | hole 32×32 | lower half |
+|---|---:|---:|---:|---:|
+| None — closed-book CompletionHand64 | 0 | 0.0153 ± 0.0001 | 0.0229 ± 0.0007 | 0.0357 ± 0.0005 |
+| Prototype residual · k-center 80 | 0.16 MB | 0.0156 ± 0.0001 | 0.0230 ± 0.0007 | 0.0358 ± 0.0005 |
+| Prototype residual · k-means 320 | 0.59 MB | 0.0155 ± 0.0002 | 0.0230 ± 0.0007 | 0.0357 ± 0.0005 |
+| Prototype residual · k-center 320 | 0.66 MB | 0.0155 ± 0.0001 | 0.0230 ± 0.0008 | 0.0357 ± 0.0005 |
+| Prototype residual · k-means 80 | 0.14 MB | 0.0155 ± 0.0002 | 0.0230 ± 0.0008 | 0.0357 ± 0.0005 |
+| Pure prototype teacher kNN16 (k-means 320) | 0.59 MB | 0.0527 ± 0.0002 | 0.0535 ± 0.0004 | 0.0569 ± 0.0004 |
+| **Raw Archive** · MLP + residual16 (Step 9) | 98.2 MB | **0.0151 ± 0.0001** | **0.0218 ± 0.0002** | **0.0339 ± 0.0001** |
+| Raw Archive · kNN mean16 (Step 9) | 98.2 MB | 0.0394 ± 0.0001 | 0.0411 ± 0.0001 | 0.0455 ± 0.0001 |
+
+- **Prototype memory cannot replace the Archive as an open book for cues.** At every budget from 0.14 to 0.66 MB, MLP + prototype residual sits at 0.0155–0.0156 / 0.0230 / 0.0357–0.0358 — flat, selector-independent, and slightly worse than the closed-book MLP on the small hole; pure prototype retrieval is far worse (0.051–0.060). The archive's 1–5% residual trim needs residuals computed from *real cued plates* (98 MB), not 80–320 latent prototypes (residual gain: archive +0.95% / +4.68% / +5.06%; prototypes −1.9 to −0.0%).
+- **On intact plates it is a small band-aid, not a restoration.** Applied to the forgotten naive Hand, prototype residuals close 13% ± 9% (0.16 MB) and 31% ± 10% (0.59 MB) of the naive forgetting gap (0.0158 → 0.0153 / 0.0147); they never reach the floor (0.0125) or the archive-streamed Hand (0.0124). Applied to the already-retained archive Hand they slightly hurt (0.0124 → 0.0128 / 0.0126).
+- **The division of labour stands.** Tiny prototype memory is for *online retention* (Steps 9–11: 0.59 MB, 74% gap avoided); raw history is for *test-time correction* — Step 12 shows the 98 MB Archive still earns its keep there, on cues the closed-book Hand gets wrong.
+
+### Step-12 verdict
+
+| Question | Answer |
+|---|---|
+| Can 0.14–0.59 MB of prototype pairs act as the open book at test time? | **No for cues** — prototype residual leaves completion unchanged or slightly worse (0.0155 vs 0.0153; 0.0230 vs 0.0229; 0.0357 vs 0.0357); pure retrieval is 3.5–4× worse. |
+| Can it correct a drifted Hand on intact plates? | **A little** — 31% of the naive gap with 0.59 MB (0.0158 → 0.0147), still above the 0.0125 floor; it hurts the already-retained Hand. |
+| Does the raw Archive still matter at test time? | **Yes** — only the 98.2 MB Archive's real cued residuals deliver the 1–5% trim (Step 9); no compressed prototype memory reproduces it. |
+
+---
+
 ## Repository map
 
 ```
@@ -676,8 +727,9 @@ atelier/
 │   ├── big.py                 ← step 8: the Big Canvas (128x128 RGB, 3 seeds)
 │   ├── lean.py                ← step 9: mixup prototypes + matched open-book test-time retrieval
 │   ├── longstudio.py          ← step 10: the Long Studio (200 continuous steps, Archive + Period Eye)
-│   └── gaze.py                ← step 11: attention after coverage (prototype selectors at 0.14 MB)
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, lean, longstudio, gaze)
+│   ├── gaze.py                ← step 11: attention after coverage (prototype selectors at 0.14 MB)
+│   └── compressed.py          ← step 12: the Compressed Open Book (0.14–0.59 MB prototype memory at test time)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, lean, longstudio, gaze, compressed)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -692,19 +744,19 @@ atelier/
 │   ├── big/                   ← step 8: report.json, summary.csv, fig_big.png
 │   ├── lean/                  ← step 9: report.json, summary.csv, fig_lean.png
 │   ├── longstudio/            ← step 10: report.json, summary.csv, fig_long.png
-│   └── gaze/                  ← step 11: report.json, summary.csv, fig_gaze.png
+│   ├── gaze/                  ← step 11: report.json, summary.csv, fig_gaze.png
+│   └── compressed/            ← step 12: report.json, summary.csv, fig_compressed.png
 ├── pyproject.toml
-├── LICENSE                    ← MIT
+├── LICENSE                    ← MIT + No Claude (MITNC-1.0)
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
 ```
 
 ## Roadmap
 
-- **A compressed open book.** Step 9 tested open-book retrieval against the full 98 MB archive; using the 0.14–0.59 MB prototype memory itself as retrieval memory for residual correction is still untested.
 - **Longer lives.** The Long Studio ran 200 steps; try hours-long streams, many passes, real camera input, and bounded-storage policies (tiered storage without losing the zero-loss guarantee).
 - **Stronger canvas & culture.** Larger pretrained decoders (256×256, video / 3D), non-PACS art corpora, and real-time sketch / handwriting streams.
 - **A real demo.** Wrap the frozen-canvas studio + Archive + completion Hand into a small interactive "draw from a fragment" camera demo.
 
 ## License
 
-MIT © 2026 David Le. Three.js is MIT-licensed (vendored in `docs/vendor/`). Step 6 uses the TAESD weights by Ollin Boer Bohan (`madebyollin/taesd`), downloaded at runtime from Hugging Face as a frozen canvas; PACS is downloaded from the `flwrlabs/pacs` Hugging Face dataset.
+**MIT + No Claude License (MITNC-1.0)** © 2026 David Le — MIT-style rights for everyone except Anthropic, PBC and its affiliates (license text by The Shop, <https://github.com/the-shop/mitnc>, MITNC-1.0 frozen). Three.js is MIT-licensed (vendored in `docs/vendor/`). Step 6 uses the TAESD weights by Ollin Boer Bohan (`madebyollin/taesd`), downloaded at runtime from Hugging Face as a frozen canvas; PACS is downloaded from the `flwrlabs/pacs` Hugging Face dataset.

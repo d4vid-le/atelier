@@ -30,6 +30,17 @@ def archive_errors(eye, hand, plates_u8: np.ndarray, device, batch_size: int = 5
     return out
 
 
+def top_per_period(score: np.ndarray, periods: np.ndarray, per_period: int) -> np.ndarray:
+    """Highest-scoring plates, at most ``per_period`` taken from each period."""
+    chosen: list[int] = []
+    for p in sorted(np.unique(periods).tolist()):
+        idx = np.flatnonzero(periods == p)
+        k = min(per_period, idx.size)
+        top = idx[np.argsort(-score[idx], kind="stable")[:k]]
+        chosen.extend(top.tolist())
+    return np.array(sorted(chosen), dtype=np.int64)
+
+
 def select_period_eye(eye, hand, archive, *, per_period: int, device,
                       baseline_errors: np.ndarray | None = None,
                       batch_size: int = 512) -> tuple[np.ndarray, np.ndarray]:
@@ -47,13 +58,8 @@ def select_period_eye(eye, hand, archive, *, per_period: int, device,
     periods = archive.periods()
     errs = archive_errors(eye, hand, plates, device, batch_size)
     score = errs if baseline_errors is None else errs - baseline_errors
-    chosen: list[int] = []
-    for p in sorted(np.unique(periods).tolist()):
-        idx = np.flatnonzero(periods == p)
-        k = min(per_period, idx.size)
-        top = idx[np.argsort(-score[idx], kind="stable")[:k]]
-        chosen.extend(top.tolist())
-    return np.array(sorted(chosen), dtype=np.int64), errs
+    chosen = top_per_period(score, periods, per_period)
+    return chosen, errs
 
 
 def select_random(archive, n: int, seed: int) -> np.ndarray:

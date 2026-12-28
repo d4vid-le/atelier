@@ -266,6 +266,10 @@
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover td { background: rgba(255, 255, 255, 0.022); }
   td.name { color: #efe9dc; font-family: var(--serif); font-size: 16.5px; white-space: nowrap; }
+  table.validation-table th, table.validation-table td { padding: 12px 13px; }
+  table.validation-table td.name { white-space: normal; font-size: 15.5px; min-width: 132px; }
+  table.validation-table td.num { white-space: nowrap; font-size: 11.8px; }
+  table.validation-table td:last-child { color: #a9a292; font-size: 12.4px; }
   td .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 9px; box-shadow: 0 0 10px currentColor; background: currentColor; vertical-align: 1px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12.5px; color: #c9c1b1; }
   th.num { white-space: nowrap; line-height: 1.5; }
@@ -301,6 +305,8 @@
   .note h3 { margin: 0 0 8px; font-family: var(--serif); font-weight: 500; font-size: 22px; color: #f4e7e0; }
   .note p { margin: 0; font-size: 14px; line-height: 1.68; color: #beb5a5; }
   .note p + p { margin-top: 10px; }
+  .note.amber { border-color: rgba(255, 180, 84, 0.32); background: linear-gradient(180deg, rgba(255, 180, 84, 0.065), rgba(255, 180, 84, 0.015)); }
+  .note.amber h3 { color: #f6ead6; }
 
   /* end */
   .end-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 34px; }
@@ -639,7 +645,7 @@
     <div class="section-head reveal">
       <div class="kicker">04 · The evidence</div>
       <h2>Forgetting is a maintenance cost, not a loss.</h2>
-      <p class="sub">Closed-book rendering MSE on held-out plates (lower is better). Closed-book means the Hand alone — no archive lookup. One full run takes ~17 seconds on an Apple M5 Pro.</p>
+      <p class="sub">Closed-book rendering MSE on held-out plates (lower is better). Closed-book means the Hand alone — no archive lookup. The figures below are the single run (~17 s); the five-seed validation with fair baselines follows.</p>
     </div>
 
     <div class="stats reveal">
@@ -669,9 +675,41 @@
       <figcaption><b>The report card.</b> Mean closed-book error on old rooms 0–4: when learned (floor), naive after five rooms, Atelier stream + Salons, and Recovery after one more night from the forgotten state.</figcaption>
     </figure>
 
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_validation.png" alt="Step-1 validation: five-seed arm comparison with error bars and recovery curves with standard-deviation bands" loading="lazy">
+      <figcaption><b>Step-1 validation (5 seeds, mean ± std).</b> Left: the stream arms, including a joint-training oracle, exact EWC, a compute-matched 2,000-plate reservoir replay and naive sequential learning. Right: recovery from the fully forgotten state with std bands over seeds. Five-seed means supersede the single-run effect sizes above.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step-1 validation · closed-book MSE on old rooms 0–4 · mean ± std over 5 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">Old rooms 0–4</th><th class="num">All rooms 0–5</th><th class="num">Memory</th><th>What it is</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num"><b>0.0052 ± 0.0002</b></td><td class="num">0.0063 ± 0.0002</td><td class="num">—</td><td>reference, not a method</td></tr>
+          <tr><td class="name">Joint oracle</td><td class="num"><b>0.0055 ± 0.0002</b></td><td class="num">0.0067 ± 0.0002</td><td class="num">—</td><td>all six conventions at once (upper bound)</td></tr>
+          <tr><td class="name">Atelier</td><td class="num">0.0115 ± 0.0004</td><td class="num">0.0121 ± 0.0004</td><td class="num">23.5 MB</td><td>archive + Period-Eye Salon (the v0 prototype)</td></tr>
+          <tr><td class="name">Full archive + random</td><td class="num">0.0092 ± 0.0004</td><td class="num">0.0101 ± 0.0003</td><td class="num">23.5 MB</td><td>same archive &amp; budget, uniform random plates</td></tr>
+          <tr><td class="name">Reservoir replay (2k)</td><td class="num good">0.0066 ± 0.0002</td><td class="num">0.0076 ± 0.0002</td><td class="num">1.6 MB</td><td>2,000-plate buffer, half of every batch (compute-matched)</td></tr>
+          <tr><td class="name">EWC (λ = 10⁷)</td><td class="num">0.0106 ± 0.0004</td><td class="num">0.0123 ± 0.0005</td><td class="num">16.6 MB</td><td>exact EWC, per-task Fisher + anchor (6 snapshots)</td></tr>
+          <tr><td class="name">Naive sequential</td><td class="num bad">0.0283 ± 0.0007</td><td class="num">0.0256 ± 0.0006</td><td class="num">—</td><td>one shared Hand, no memory — the control</td></tr>
+          <tr><td class="name">Recovery: Period Eye</td><td class="num">0.0083 ± 0.0004</td><td class="num">0.0096 ± 0.0004</td><td class="num">23.5 MB</td><td>6 passes from the naive final state, 1,800 plates/pass</td></tr>
+          <tr><td class="name">Recovery: random</td><td class="num">0.0074 ± 0.0002</td><td class="num">0.0085 ± 0.0002</td><td class="num">23.5 MB</td><td>same 6 passes, uniform random plates</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note amber reveal">
+      <h3>What the validation says: confirmed — and refuted</h3>
+      <p><b style="color:#a5efbb">Confirmed (5/5 seeds).</b> Naive forgetting is 5.48 ± 0.23×. The archive works as external memory: six Salon passes from the fully forgotten state close 86.7% ± 1.5% of the gap with the Period Eye (66.0% ± 2.6% in pass 1) and 90.2% ± 0.5% with random revisit. Archive + Salon beats naive in 5/5 seeds (p &lt; 0.0001), avoiding 72.6% ± 2.4% of the forgetting gap. Every arm lands within a few standard deviations of its single-run value.</p>
+      <p><b style="color:#ff9c94">Refuted for v0 — the pre-registered falsifiers fired.</b> (1) A compute-matched 2,000-plate reservoir replay (1.6 MB — 15× less memory than the archive) reaches 0.0066 ± 0.0002, 93.8% of the gap avoided and within 0.0011 of the joint oracle, beating the Atelier in 5/5 seeds (p &lt; 0.0001). The archive’s zero-loss guarantee is real; its closed-book retention advantage is not. (2) Uniform random re-study beats Period-Eye Salon both in-stream (0.0092 vs 0.0115, 0/5 seeds for Period Eye, p &lt; 0.0001) and in recovery (0.0074 vs 0.0083, 0/5 seeds, p = 0.0015). (3) With λ = 10⁷, exact EWC edges the Atelier on old rooms (0.0106 vs 0.0115, 5/5 seeds, p = 0.024) while losing plasticity on the newest room (0.0207 vs 0.0153).</p>
+      <p><b>Verdict:</b> Step 1 passed as a diagnostic and failed as a superiority claim. The thesis is not disproven — the archive alone recovers any drift state without labels — but the v0 mechanism is dominated by standard replay on closed-book error. v1 has to earn it back: interleaved replay from the archive, diversity-aware coverage, and a split Hand tested against the same oracle and reservoir baselines. Full data: <code>results/validation/report.json</code> · <code>summary.csv</code> (run: <code>python -m atelier.validate</code>).</p>
+    </div>
+
     <div class="note reveal">
       <h3>An honest negative result: surprise is not enough</h3>
-      <p>The Period Eye’s surprise-ranked selection — plates that fell furthest, per room — <b>did not beat uniform random revisit</b> in the recovery night: after pass 1, 0.0133 vs. 0.0105; after six passes, 0.0079 vs. 0.0073. Chasing the worst-fallen plates over-samples outliers; random revisit covers each room’s distribution more evenly. Softmax-weighted surprise and 50/50 mixes narrowed the gap but never beat stratified random.</p>
+      <p>The Period Eye’s surprise-ranked selection — plates that fell furthest, per room — <b>did not beat uniform random revisit</b>. The single run already showed it (after pass 1: 0.0133 vs. 0.0105; after six: 0.0079 vs. 0.0073); the five-seed validation confirms it in recovery (0.0083 vs. 0.0074, 0/5 seeds, p = 0.0015) and in-stream (0.0115 vs. 0.0092, 0/5 seeds). Chasing the worst-fallen plates over-samples outliers; random revisit covers each room’s distribution more evenly. Softmax-weighted surprise and 50/50 mixes narrowed the gap but never beat stratified random.</p>
       <p>At this scale the Salon’s power comes from <b>the archive plus the revisit loop, not from clever selection</b>. Diversity-aware attention is the next thing to build — and in art history, too, the canon is not just the worst-drawn pictures.</p>
     </div>
   </div>
@@ -703,7 +741,7 @@
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
               <li>Append-only archive: 30,000 plates, SHA-256 chain, tamper-tested</li>
               <li>Five conventions + Academy; naive, Atelier and recovery arms</li>
-              <li>Period Eye selection vs. random revisit, reported honestly</li>
+              <li>Step-1 validation: 5 seeds × 8 arms vs. oracle, EWC and reservoir replay — negative result included</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -711,11 +749,11 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
+              <li>Earn back retention: interleaved archive replay + diversity-aware coverage vs. the 2k reservoir baseline</li>
               <li>Split Hand from Renderer: fast-weight associative memory + adapters on a frozen canvas</li>
               <li>Real conventions: drawings, photographs, styles across historical periods; larger plates</li>
               <li>Open-book protocol at test time vs. closed-book, side by side</li>
-              <li>Diversity-aware Period Eye; active gaze during the stream</li>
-              <li>Weeks of uninterrupted experience, not epochs</li>
+              <li>Active gaze during the stream; weeks of uninterrupted experience, not epochs</li>
             </ul>
           </div>
         </div>

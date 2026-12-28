@@ -12,10 +12,12 @@ dependencies = [
     "numpy>=1.26",
     "matplotlib>=3.8",
     "pillow>=10.0",
+    "scipy>=1.11",
 ]
 
 [project.scripts]
 atelier-run = "atelier.run:main"
+atelier-validate = "atelier.validate:main"
 
 [build-system]
 requires = ["setuptools>=68"]

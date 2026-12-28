@@ -1,0 +1,10 @@
+arm,label,old_mean_mse,old_std,old_ci95,all_mean_mse,all_std,extra_memory_mb,plate_passes,note
+when_learned,When learned (floor),0.005182,0.000182,0.000160,0.006262,0.000199,0.00,0,"error on each room the moment it was learned — a reference, not a method"
+joint_oracle,Joint oracle (upper bound),0.005548,0.000152,0.000133,0.006653,0.000160,0.00,240000,one Hand trained jointly on all six conventions at once; not a stream method
+atelier,Atelier: archive + Salon,0.011506,0.000418,0.000367,0.012143,0.000375,23.52,208000,"append-only archive; Period-Eye Salon after every room (800–2,400 plates each)"
+replay_full_random,Full archive + random re-study,0.009189,0.000366,0.000320,0.010068,0.000330,23.52,208000,same archive and re-study budget as Atelier; uniform random plates
+replay_reservoir,Reservoir replay (2k plates),0.006624,0.000154,0.000135,0.007584,0.000170,1.57,199680,"fixed 2,000-plate reservoir; half of every batch is replay — compute-matched with naive"
+ewc,EWC (exact),0.010565,0.000418,0.000366,0.012254,0.000483,16.58,230000,"per-task Fisher + anchor (6 snapshots); +30,000 Fisher plate-passes"
+naive,Naive sequential,0.028348,0.000722,0.000633,0.025567,0.000564,0.00,200000,"one shared Hand, no memory — the control"
+recovery_period_eye,Recovery: Period Eye,0.008265,0.000417,0.000366,0.009582,0.000421,23.52,10800,6 Salon passes from the naive final state; plates that fell furthest
+recovery_random,Recovery: random revisit,0.007440,0.000186,0.000163,0.008529,0.000202,23.52,10800,"same 6 passes, uniform random plates"

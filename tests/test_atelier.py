@@ -205,6 +205,20 @@ class ModelEngineTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_compute_fisher_and_reservoir_update(self):
+        from atelier.validate import _train_reservoir_mixed, compute_fisher
+        images = torch.rand(16, 1, 28, 28)
+        fisher = compute_fisher(self.eye, self.hand, images, self.device, batch_size=8, seed=0)
+        self.assertEqual(set(fisher.keys()), {n for n, _ in self.hand.named_parameters()})
+        for v in fisher.values():
+            self.assertTrue(bool((v >= 0).all()))
+        buf = torch.rand(8, 1, 28, 28)
+        before = [p.detach().clone() for p in self.hand.parameters()]
+        _train_reservoir_mixed(self.eye, self.hand, images, buf, epochs=1, batch_size=8,
+                               lr=1e-3, seed=0, device=self.device)
+        changed = any(not torch.equal(b, p.detach()) for b, p in zip(before, self.hand.parameters()))
+        self.assertTrue(changed)
+
     def test_random_selector_is_within_bounds_and_unique(self):
         tmp = Path(tempfile.mkdtemp(prefix="atelier-sel-"))
         try:

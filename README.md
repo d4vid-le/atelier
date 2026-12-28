@@ -97,15 +97,18 @@ Run it:
 cd atelier
 uv venv --python 3.12 && source .venv/bin/activate
 uv pip install -e .
-python -m atelier.run          # ~17 s on Apple M5 Pro (MPS); downloads Fashion-MNIST (~30 MB) once
+python -m atelier.run          # single run, ~17 s on Apple M5 Pro (MPS); downloads Fashion-MNIST (~30 MB) once
+python -m atelier.validate     # step-1 validation: 5 seeds x 8 arms, ~3 min on MPS
 python -m unittest discover -s tests -v
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples) and `runs/` (archive, checkpoint). Runtime data is git-ignored.
+Outputs land in `results/` (`report.json`, figures, samples), `results/validation/` (`report.json`, `summary.csv`, `fig_validation.png`) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
 
 ---
 
-## The evidence
+## The evidence — the first run
+
+*The single-run numbers below are what motivated the design. Effect sizes to trust are the five-seed means in [Step-1 validation](#step-1-validation--five-seeds-fair-baselines) further down.*
 
 <p align="center"><img src="docs/assets/fig_scorecard.png" alt="Report card bar chart" width="760"></p>
 
@@ -147,7 +150,44 @@ Outputs land in `results/` (`report.json`, figures, samples) and `runs/` (archiv
 
 ### An honest negative result: surprise is not enough
 
-The Period Eye's surprise-ranked selection **did not beat uniform random revisit** in the recovery night: after pass 1, Period Eye 0.0133 vs. random 0.0105; after six passes, 0.0079 vs. 0.0073. Chasing the plates that fell furthest over-samples outliers; random revisit covers each room's distribution more evenly. A scratch sweep (softmax-weighted surprise, 50/50 mixes) closed the gap but never beat stratified random. **At this scale the Salon's power comes from the archive + revisit loop, not from clever selection.** Diversity-aware attention is the obvious next thing to build — and a useful reminder that in art history, too, the canon is not just the worst-drawn pictures.
+The Period Eye's surprise-ranked selection **did not beat uniform random revisit** in the recovery night: after pass 1, Period Eye 0.0133 vs. random 0.0105; after six passes, 0.0079 vs. 0.0073. Chasing the plates that fell furthest over-samples outliers; random revisit covers each room's distribution more evenly. A scratch sweep (softmax-weighted surprise, 50/50 mixes) closed the gap but never beat stratified random. **At this scale the Salon's power comes from the archive + revisit loop, not from clever selection.** Diversity-aware attention is the obvious next thing to build — and a useful reminder that in art history, too, the canon is not just the worst-drawn pictures. The five-seed validation below replicates this: random beats Period Eye on 5/5 seeds in recovery.
+
+---
+
+## Step-1 validation — five seeds, fair baselines
+
+`python -m atelier.validate` reruns the exhibition over **5 seeds (0–4)** and adds the baselines that the single run lacked: a joint-training oracle, exact EWC, a compute-matched reservoir replay buffer, and a full-archive random re-study control. Everything below is closed-book rendering MSE on the five older rooms (0–4), **mean ± std across seeds** (n = 5).
+
+<p align="center"><img src="results/validation/fig_validation.png" alt="Step-1 validation: stream arms with error bars, recovery curves with std bands" width="920"></p>
+
+| Arm | Old rooms 0–4 MSE | All rooms 0–5 MSE | Extra memory | Plate-passes | What it is |
+|---|---:|---:|---:|---:|---|
+| When learned (floor) | **0.0052 ± 0.0002** | 0.0063 ± 0.0002 | — | — | reference, not a method |
+| Joint oracle (upper bound) | **0.0055 ± 0.0002** | 0.0067 ± 0.0002 | — | 240,000 | one Hand trained on all six conventions at once |
+| Atelier: archive + Salon | 0.0115 ± 0.0004 | 0.0121 ± 0.0004 | 23.5 MB | 208,000 | the v0 prototype |
+| Full archive + random re-study | 0.0092 ± 0.0004 | 0.0101 ± 0.0003 | 23.5 MB | 208,000 | same archive & budget, uniform random plates |
+| Reservoir replay (2k plates) | **0.0066 ± 0.0002** | 0.0076 ± 0.0002 | 1.6 MB | 199,680 | 2,000-plate buffer; half of every batch is replay (compute-matched) |
+| EWC (λ = 10⁷) | 0.0106 ± 0.0004 | 0.0123 ± 0.0005 | 16.6 MB | 230,000 | exact EWC: per-task Fisher + anchor (6 snapshots) |
+| Naive sequential | 0.0283 ± 0.0007 | 0.0256 ± 0.0006 | — | 200,000 | one shared Hand, no memory — the control |
+| Recovery: Period Eye (6 passes) | 0.0083 ± 0.0004 | 0.0096 ± 0.0004 | 23.5 MB | 10,800 | from the naive final state, 1,800 plates/pass |
+| Recovery: random revisit (6 passes) | 0.0074 ± 0.0002 | 0.0085 ± 0.0002 | 23.5 MB | 10,800 | same 6 passes, uniform random plates |
+
+*EWC's λ was chosen from a pilot sweep on seed 0 over {30 … 3×10⁷}; it is given its best round (λ = 10⁷). Full per-seed records, paired tests, 95% CIs and recovery curves are in [`results/validation/report.json`](results/validation/report.json) and [`summary.csv`](results/validation/summary.csv). Total runtime: 173 s on Apple M5 Pro.*
+
+### What the validation says
+
+**Confirmed (5/5 seeds):**
+- **Naive forgetting is large and reproducible:** 0.0283 vs 0.0052 floor — **5.48 ± 0.23× worse** on old rooms.
+- **The archive works as an external memory.** From the fully forgotten state, 6 Salon passes close **86.7% ± 1.5%** of the gap with Period Eye (66.0% ± 2.6% in the first pass) and **90.2% ± 0.5%** with random revisit — using only archived plates, no training set, no labels.
+- **Archive + Salon beats naive:** 0.0115 vs 0.0283, **5/5 seeds**, paired p < 0.0001; **72.6% ± 2.4%** of the forgetting gap avoided.
+- **The single-run ordering is stable:** every arm lands within a few standard deviations of its first-run value.
+
+**Refuted for v0 — the pre-registered falsifiers fired:**
+- **A compute-matched reservoir replay dominates the Atelier on closed-book error.** 2,000 plates (**1.6 MB — 15× less memory than the archive**) mixed into every batch reaches **0.0066 ± 0.0002** (93.8% ± 0.4% of the gap avoided; 5/5 seeds, paired p < 0.0001) — within 0.0011 of the joint oracle. The archive's zero-loss guarantee is real; its closed-book retention *advantage* is not.
+- **Surprise selection loses to random — twice.** With the same archive and budget, uniform random re-study beats Period-Eye Salon both in-stream (0.0092 vs 0.0115, Period Eye better in **0/5** seeds, p < 0.0001) and in recovery (0.0074 vs 0.0083, **0/5** seeds, p = 0.0015).
+- **EWC is not the pushover.** With a generous λ = 10⁷ it edges the Atelier on old rooms (0.0106 vs 0.0115, 5/5 seeds, p = 0.024), paying for it in plasticity on the newest room (0.0207 vs 0.0153); its all-room mean (0.0123) is slightly worse than Atelier's (0.0121).
+
+**Verdict.** Step 1 passed as a diagnostic and failed as a superiority claim. The thesis is not disproven — the archive still does what no regularizer or reservoir does: *nothing is ever lost, and any drift state can be recovered from the record* — but the v0 mechanism (a post-room Salon from the archive with surprise selection) is dominated by standard replay on the metric we care about. That is exactly the falsifier this validation was designed to catch. v1 has to earn the claim back: interleaved replay from the archive, diversity-aware selection, and a split Hand (fast-weight memory + adapters) measured against the same oracle and reservoir baselines.
 
 ---
 
@@ -168,9 +208,12 @@ atelier/
 │   ├── engine.py              ← the loop: errors, training, academy
 │   ├── salon.py               ← Period Eye selection + random control
 │   ├── figures.py             ← catalogue figures (Agg/matplotlib)
-│   └── run.py                 ← end-to-end CLI
-├── tests/test_atelier.py      ← unittest suite (archive tamper, periods, ...)
-├── results/                   ← report.json, fig_*.png, samples (committed)
+│   ├── run.py                 ← end-to-end CLI (single run)
+│   └── validate.py            ← step-1 validation CLI (5 seeds × 8 arms)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, periods, fisher, ...)
+├── results/
+│   ├── report.json, fig_*.png, samples/   ← the single run
+│   └── validation/            ← report.json, summary.csv, fig_validation.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -178,6 +221,7 @@ atelier/
 
 ## Roadmap
 
+- **Earn back the retention claim (v1).** Validation showed compute-matched reservoir replay (1.6 MB) beating the v0 Salon (23.5 MB archive). Next: interleave replay from the archive *during* every step (matching how reservoir replay wins), replace surprise-ranking with diversity-aware coverage, and compare at matched compute and memory against the same oracle and reservoir baselines.
 - **Schema ≠ renderer.** Split the Hand into a bounded fast-weight associative memory (one-shot binding) plus low-rank adapters on a frozen renderer, and test whether corrections stop interfering.
 - **Real conventions.** Replace synthetic transforms with actual visual cultures: drawings, photographs, styles across historical periods; larger plates than 28×28.
 - **Open-book protocol.** Consult the archive at test time (retrieval-augmented rendering) and report open-book vs closed-book side by side as originally specified.

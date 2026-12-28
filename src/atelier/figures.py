@@ -158,6 +158,92 @@ def fig_scorecard(out: Path, summary: dict):
     plt.close(fig)
 
 
+def fig_validation(out_dir: Path, agg_result: dict):
+    """Step-1 validation figure: stream arms with error bars and recovery bands."""
+    agg = agg_result["aggregates"]
+    labels = {
+        "joint_oracle": "Joint oracle\n(upper bound)",
+        "atelier": "Atelier\narchive + Salon",
+        "replay_full_random": "Full archive +\nrandom re-study",
+        "replay_reservoir": "Reservoir replay\n(2k plates, matched)",
+        "ewc": "EWC\n(Fisher + anchors)",
+        "naive": "Naive\nsequential",
+    }
+    colors = {
+        "joint_oracle": PERIOD_COLORS[5],
+        "atelier": PERIOD_COLORS[4],
+        "replay_full_random": PERIOD_COLORS[3],
+        "replay_reservoir": PERIOD_COLORS[0],
+        "ewc": PERIOD_COLORS[2],
+        "naive": PERIOD_COLORS[1],
+    }
+    arms = [a for a in ["joint_oracle", "atelier", "replay_full_random",
+                        "replay_reservoir", "ewc", "naive"] if a in agg]
+
+    fig, axes = _new_fig(1, 2, figsize=(14.0, 5.9),
+                         gridspec_kw={"width_ratios": [1.16, 1.0]})
+    ax = axes[0]
+    _style(ax)
+    ys = np.arange(len(arms))[::-1]
+    means = [agg[a]["old"]["mean"] for a in arms]
+    stds = [agg[a]["old"]["std"] for a in arms]
+    ax.barh(ys, means, xerr=stds, color=[colors[a] for a in arms], height=0.62,
+            capsize=3, error_kw=dict(ecolor=INK, lw=1.2), zorder=3)
+    for y, m, s in zip(ys, means, stds):
+        ax.text(m + s + 0.0009, y, f"{m:.4f} ± {s:.4f}", va="center", ha="left",
+                fontsize=8.8, color=INK, family="monospace")
+    ax.set_yticks(ys)
+    ax.set_yticklabels([labels[a] for a in arms], fontsize=9.3, color=INK)
+    ax.grid(axis="x", color=GRID, lw=0.8)
+    ax.grid(axis="y", visible=False)
+    if "when_learned" in agg:
+        floor = agg["when_learned"]["old"]["mean"]
+        ax.axvline(floor, color=PERIOD_COLORS[3], ls=":", lw=1.7, zorder=2)
+        ax.text(floor + 0.0004, ys.max() + 0.42, f"when learned  {floor:.4f}",
+                color=PERIOD_COLORS[3], fontsize=8.6, va="bottom")
+    xmax = max(m + s for m, s in zip(means, stds)) * 1.46
+    ax.set_xlim(0, xmax)
+    ax.set_xlabel("closed-book MSE on old rooms 0–4  (lower is better)",
+                  fontsize=9.5, color=INK)
+    ax.set_title("(a) The stream arms", loc="left", fontsize=12,
+                 fontweight="bold", color=INK, pad=16)
+
+    ax = axes[1]
+    _style(ax)
+    curves = agg_result.get("curves", {})
+    if "period_eye" in curves:
+        xs = np.arange(len(curves["period_eye"]))
+        m = np.array([c["mean"] for c in curves["period_eye"]])
+        s = np.array([c["std"] for c in curves["period_eye"]])
+        ax.plot(xs, m, marker="o", ms=4.5, lw=2.2, color=PERIOD_COLORS[1],
+                label="Period Eye (fell furthest)", zorder=3)
+        ax.fill_between(xs, m - s, m + s, color=PERIOD_COLORS[1], alpha=0.16, lw=0)
+    if "random" in curves:
+        xs = np.arange(len(curves["random"]))
+        m = np.array([c["mean"] for c in curves["random"]])
+        s = np.array([c["std"] for c in curves["random"]])
+        ax.plot(xs, m, marker="s", ms=4.5, ls="--", lw=2.0, color=PERIOD_COLORS[0],
+                label="Random revisit", zorder=3)
+        ax.fill_between(xs, m - s, m + s, color=PERIOD_COLORS[0], alpha=0.14, lw=0)
+    if "when_learned" in agg:
+        ax.axhline(agg["when_learned"]["old"]["mean"], color=PERIOD_COLORS[3],
+                   ls=":", lw=1.6, label="when learned (floor)", zorder=2)
+    ax.set_xlabel("Salon passes from the fully forgotten state",
+                  fontsize=9.5, color=INK)
+    ax.set_ylabel("old-room closed-book MSE", fontsize=9.5, color=INK)
+    ax.set_title("(b) Recovery night, mean ± std over seeds", loc="left",
+                 fontsize=12, fontweight="bold", color=INK, pad=16)
+    ax.legend(fontsize=8, frameon=False, loc="upper right")
+
+    n = len(agg_result["config"]["seeds"])
+    fig.suptitle(f"Step-1 validation — {n} seeds, mean ± std",
+                 x=0.012, ha="left", fontsize=15, fontweight="bold",
+                 color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    fig.savefig(out_dir / "fig_validation.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

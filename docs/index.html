@@ -1464,24 +1464,30 @@
 </section>
 
 <!-- ===================================================================== -->
+<!-- ===================================================================== -->
 <!-- 18 · STEP 15 — DRAW FROM A FRAGMENT                                      -->
 <!-- ===================================================================== -->
 <section id="step15">
   <div class="wrap">
     <div class="section-head reveal">
       <div class="kicker">18 · Step 15 — Draw from a Fragment (v2.2)</div>
-      <h2>The studio in a local web page.</h2>
-      <p class="sub">One page wraps the 64×64 frozen-canvas studio: paint a fragment with the brush / eraser / colours, or load a held-out PACS plate and hide a 16×16 hole, 32×32 hole, or the lower half. The server runs <b>EyeCanvas → HandAdapter</b> for the blind guess, <b>CompletionHand64</b> for the completion, and — when <code>data/pacs</code> is present — the <b>Step 9 Archive open book</b> (16 nearest raw Archive plates by visible-pixel distance, weighted residual). MSE against the held-out plate is shown on every tile. <code>python -m atelier.demo</code> · weights <code>demo/demo_state.npz</code> (1.43 MB float16).</p>
+      <h2>The studio in your browser.</h2>
+      <p class="sub">Two surfaces wrap the 64×64 frozen-canvas studio into one page: paint a fragment with the brush / eraser / colours, or load a held-out PACS plate and hide a 16×16 hole, 32×32 hole, or the lower half. <b>EyeCanvas → HandAdapter</b> gives the blind guess, <b>CompletionHand64</b> completes it, frozen TAESD decodes both, and the <b>Step 9 Archive open book</b> (16 nearest raw Archive plates by visible-pixel distance, weighted residual) trims the completion. The browser edition runs 100% client-side in pure JavaScript — 1,992,747 params, 3.99 MB float16, no server; the local Python page adds the live Archive open book for any fragment.</p>
     </div>
 
+    <p class="reveal" style="margin:2px 0 20px">
+      <a href="./demo.html" style="display:inline-block;padding:11px 18px;border-radius:11px;background:linear-gradient(180deg,#ffc56b,#f3a43a);color:#1b1304;font-weight:700;text-decoration:none;border:1px solid #f3a43a">▶ Open the live browser demo →</a>
+      <span style="display:inline-block;margin-left:10px;color:var(--muted);font-size:12.5px;vertical-align:middle">no install · runs in your browser · ~1.9 s per drawing</span>
+    </p>
+
     <figure class="fig-wide reveal">
-      <img src="./assets/demo_screenshot.png" alt="Draw from a Fragment — the local ATELIER web demo with a held-out cartoon plate, a 32×32 hole, blind Hand, CompletionHand64 and Archive open book" loading="lazy">
-      <figcaption><b>Draw from a Fragment.</b> A held-out cartoon test plate with a 32×32 hole: fragment (left), blind Hand MSE 0.1288, CompletionHand64 MSE 0.0209, and the Archive open book (16 nearest raw plates, weighted residual) — one live round trip in ~0.6 s cold / ~7 ms warm on MPS.</figcaption>
+      <img src="./assets/demo_browser.png" alt="Draw from a Fragment — browser edition: held-out cartoon plate with a 32×32 hole, blind Hand, CompletionHand64 and precomputed Archive open book; runs 100% client-side" loading="lazy">
+      <figcaption><b>Browser edition (live on this site).</b> A held-out cartoon test plate with a 32×32 hole: fragment, blind Hand MSE 0.1347, CompletionHand64 MSE 0.0280, and the precomputed Archive open book MSE 0.0253 — computed client-side from 3.99 MB of float16 weights in ~1.9 s. 24 held-out PACS sample plates + 72 precomputed open-book tiles ship alongside; drawing from scratch runs live.</figcaption>
     </figure>
 
-    <figure class="fig-wide reveal" style="max-width:760px;margin-left:auto;margin-right:auto">
-      <img src="./assets/demo_draw.png" alt="Drawing a fragment from scratch: the studio completes a painted house roof and wall" loading="lazy">
-      <figcaption><b>From scratch.</b> Paint a fragment on the blank 64×64 canvas (a roof and a wall here); the Hand guesses blind, CompletionHand64 turns the strokes into a full plate. Without <code>data/pacs</code> the demo still runs draw-only completion.</figcaption>
+    <figure class="fig-wide reveal" style="max-width:820px;margin-left:auto;margin-right:auto">
+      <img src="./assets/demo_screenshot.png" alt="The local Python edition: held-out cartoon plate, 32×32 hole, blind Hand, CompletionHand64 and live Archive open book" loading="lazy">
+      <figcaption><b>Local Python edition.</b> <code>python -m atelier.demo</code> serves the same UI with live Archive open book for any fragment: Archive latents for all 7,993 plates build in ~0.3 s, a completion round trip is ~0.6 s cold / ~7 ms warm on MPS. Shown: blind Hand 0.1288 → CompletionHand64 0.0209 → open book 0.0209.</figcaption>
     </figure>
 
     <div class="table-scroll reveal">
@@ -1499,13 +1505,14 @@
     </div>
 
     <ul class="clean reveal">
-      <li><b>Exact Step 9 effect, live in the browser.</b> Seed-0 archive-streamed Hand old MSE 0.0124; closed-book CompletionHand64 0.0153 / 0.0229 / 0.0358 → open-book Archive residual 0.0152 / 0.0218 / 0.0340 (+0.93% / +5.25% / +4.96%).</li>
-      <li><b>What ships.</b> <code>EyeCanvas</code> 170,212 + <code>HandAdapter</code> 74,436 + <code>CompletionHand64</code> 525,568 = <b>770,216 params</b>, stored float16 in <b>1.43 MB</b>; TAESD 2.45M frozen from diffusers; the 98.2 MB Archive is built locally from PACS in ~0.3 s when present. <code>python -m atelier.demo --train</code> reproduces <code>results/demo/report.json</code>; <code>--no-pacs</code> runs draw-only.</li>
+      <li><b>Browser edition — no server, no install.</b> <code>docs/demo.html</code> + <code>docs/assets/demo/</code> run the whole studio in pure JS (<code>engine.mjs</code>): EyeCanvas 170,212 + HandAdapter 74,436 + CompletionHand64 525,568 + frozen TAESD decoder 1,222,531 = <b>1,992,747 params</b>, <b>3.99 MB float16</b>. Parity with PyTorch: latent MAE ~3×10⁻⁷, decoded pixel MAE ~7×10⁻⁵ (fp16); displayed MSE matches Python to 4 decimals. Weights load once and are cached; a drawing takes ~1.9 s.</li>
+      <li><b>Exact Step 9 effect, live in the local page.</b> Seed-0 archive-streamed Hand old MSE 0.0124; closed-book CompletionHand64 0.0153 / 0.0229 / 0.0358 → open-book Archive residual 0.0152 / 0.0218 / 0.0340 (+0.93% / +5.25% / +4.96%).</li>
+      <li><b>What ships.</b> <code>demo/demo_state.npz</code> (1.43 MB float16: Eye + Hand + CompletionHand64) and <code>docs/assets/demo/</code> (weights.bin 3.99 MB, engine.mjs, 24 sample plates, 72 open-book tiles). <code>python -m atelier.demo --train</code> reproduces <code>results/demo/report.json</code>; <code>--export-web</code> rebuilds the browser assets; <code>--no-pacs</code> serves draw-only.</li>
     </ul>
 
     <div class="note amber reveal">
       <h3>Step-15 verdict</h3>
-      <p><b style="color:#a5efbb">The studio has a face.</b> One local page: paint or occlude a plate; blind Hand vs CompletionHand64 vs Archive open book; MSE live. It reproduces the Step 9 open-book trim (+0.9% / +5.2% / +5.0%) from 1.43 MB of shipped weights and runs on CPU or MPS.</p>
+      <p><b style="color:#a5efbb">The studio has a face — in your browser.</b> The live page runs the full studio client-side (3.99 MB, ~1.9 s per drawing, no server) with MSE live, held-out PACS samples and precomputed Archive open book; the local Python page computes the Archive open book live for any fragment and reproduces the Step 9 trim (+0.9% / +5.2% / +5.0%).</p>
     </div>
   </div>
 </section>
@@ -1550,7 +1557,7 @@
               <li>Step 12: the compressed open book — 0.14–0.59 MB of prototype pairs cannot replace the 98.2 MB Archive at test time: cue completion stays at 0.0155 / 0.0230 / 0.0357 (vs 0.0151 / 0.0218 / 0.0339 for the Archive); intact-plate residuals trim a forgotten Hand by up to 31% of the gap but never restore it</li>
               <li>Step 13: the Long Life — 1,000 continuous steps / 128,000 plates (~16 passes); 0.0110 raw-Archive Period Eye, 0.0112 with a 1.02 MB hot pool over a 47.60 MB lossless zlib cold Archive (2.06× smaller than 98.22 MB, SHA-256 chain verified)</li>
               <li>Step 14: the Full Plate at 256×256 RGB — intact MSE 0.0049 (vs 0.0081 at 128), naive forgetting 1.72×, archive 0.0049, completion 0.0091 / 0.0204 / 0.0383 on unseen plates</li>
-              <li>Step 15: Draw from a Fragment — local web demo, 1.43 MB of shipped weights (Eye + Hand + CompletionHand64), live blind vs completed vs Archive open book (seed 0: 0.0153 → 0.0152 / 0.0229 → 0.0218 / 0.0358 → 0.0340)</li>
+              <li>Step 15: Draw from a Fragment — live browser demo runs the whole studio client-side (1,992,747 params, 3.99 MB float16, ~1.9 s per drawing, no server); local Python page adds live Archive open book (seed 0: 0.0153 → 0.0152 / 0.0229 → 0.0218 / 0.0358 → 0.0340)</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1561,7 +1568,7 @@
               <li>A compressed cued open book that actually works: per-cue residuals at archive-free budgets, or a tiny learned inpainter trained on the 98 MB Archive and then shipped alone</li>
               <li>Hours-long lives: 10× longer streams, tiered compression at scale, and a Period Eye cheaper than a full Archive scan</li>
               <li>A culture beyond PACS: non-PACS art corpora, video / 3D scenes, real-time sketch or handwriting streams</li>
-              <li>A hosted, camera-ready demo: run the 1.43 MB weights entirely in the browser (WASM / WebGPU) on a live webcam feed</li>
+              <li>A camera demo: point a live webcam at a room, occlude the frame and complete it in real time (WebGPU / WASM), with the Archive trimming live</li>
             </ul>
           </div>
         </div>
@@ -1581,7 +1588,7 @@
     <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v2.2 — the Long Life, the Full Plate &amp; Draw from a Fragment &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a> (MIT + No Claude) © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
-      &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>
+      &nbsp;·&nbsp; <a href="./demo.html">live demo</a> &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>
       &nbsp;·&nbsp; <a href="#top">Back to the studio ↑</a>
     </div>
   </div>

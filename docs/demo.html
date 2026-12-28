@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATELIER — draw from a fragment (browser edition)</title>
+<style>
+  :root { --bg:#080a0f; --panel:#111621; --line:#263041; --ink:#ece6da; --muted:#8b94a6;
+          --cyan:#6ee7ff; --amber:#ffb454; --green:#8ef0aa; --violet:#b58cff; --coral:#ff6b7a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:radial-gradient(1200px 600px at 60% -10%, #16202f 0%, var(--bg) 60%);
+         color:var(--ink); font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  a { color:var(--cyan); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  header { max-width:1180px; margin:0 auto; padding:26px 22px 8px; }
+  .topnav { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px;
+            font-family:ui-monospace,Menlo,monospace; font-size:11px; letter-spacing:.12em;
+            text-transform:uppercase; color:var(--muted); }
+  .eyebrow { color:var(--muted); font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+             font-size:11px; letter-spacing:.2em; text-transform:uppercase; }
+  h1 { margin:8px 0 6px; font-size:34px; letter-spacing:-.02em; font-weight:650; }
+  .sub { color:#b8b0a0; max-width:900px; line-height:1.55; font-size:14.5px; margin:0; }
+  .badges { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .badge { font-family:ui-monospace,Menlo,monospace; font-size:11px; color:#cdd6e6;
+           border:1px solid var(--line); background:#0d121b; padding:5px 9px; border-radius:999px; }
+  .badge b { color:var(--cyan); font-weight:600; }
+  main { max-width:1180px; margin:0 auto; padding:18px 22px 30px; display:grid;
+         grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 1fr); gap:22px; align-items:start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:linear-gradient(180deg,#111621 0%,#0d1119 100%); border:1px solid var(--line);
+          border-radius:16px; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .card h2 { margin:0 0 10px; font-size:13px; letter-spacing:.14em; text-transform:uppercase;
+             color:var(--muted); font-family:ui-monospace,Menlo,monospace; font-weight:500; }
+  .padwrap { position:relative; width:100%; aspect-ratio:1/1; max-width:460px; margin:0 auto 12px;
+             border-radius:12px; overflow:hidden; border:1px solid #2a3547; background:#000; }
+  #pad { width:100%; height:100%; display:block; image-rendering:pixelated; cursor:crosshair;
+         touch-action:none; }
+  .padwrap .tag { position:absolute; left:10px; top:10px; font-family:ui-monospace,Menlo,monospace;
+                  font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:#dfe7f5;
+                  background:rgba(5,8,13,.72); padding:4px 8px; border-radius:999px;
+                  border:1px solid rgba(255,255,255,.12); pointer-events:none; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  button, select { font:inherit; font-size:12.5px; color:var(--ink); background:#162031;
+                   border:1px solid #2b3850; border-radius:9px; padding:7px 11px; cursor:pointer; }
+  button:hover { border-color:#51688f; }
+  button.active { border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset; color:var(--cyan); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .seg { display:inline-flex; border:1px solid #2b3850; border-radius:9px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:7px 10px; background:#121a28; }
+  .seg button + button { border-left:1px solid #2b3850; }
+  .swatch { width:22px; height:22px; padding:0; border-radius:50%; border:2px solid #2b3850; }
+  .swatch.active { border-color:var(--cyan); }
+  input[type="color"] { width:26px; height:26px; padding:0; border:2px solid #2b3850; border-radius:50%;
+                        background:none; cursor:pointer; -webkit-appearance:none; appearance:none; }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding:0; }
+  input[type="color"]::-webkit-color-swatch { border:none; border-radius:50%; }
+  input[type="color"]::-moz-color-swatch { border:none; border-radius:50%; }
+  input[type="color"].active { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(110,231,255,.28); }
+  .picker { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--muted); cursor:pointer; }
+  label.chk { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:#cdd3df; }
+  .hint { color:var(--muted); font-size:12px; line-height:1.5; margin:6px 0 0; }
+  .ref { display:flex; align-items:center; gap:12px; margin-top:10px; }
+  #ref { width:84px; height:84px; image-rendering:pixelated; border-radius:8px; border:1px solid #2a3547;
+         background:#000; }
+  .reftext { font-size:12px; color:var(--muted); line-height:1.45; }
+  .results { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width: 520px) { .results { grid-template-columns:1fr; } }
+  .tile { background:#0b1018; border:1px solid #222d3e; border-radius:12px; padding:10px; }
+  .tile.hidden { display:none; }
+  .tile img, .tile canvas { width:100%; aspect-ratio:1/1; image-rendering:pixelated; border-radius:8px;
+              background:#000; display:block; border:1px solid #1d2737; }
+  .tile .cap { display:flex; justify-content:space-between; align-items:baseline; margin-top:8px;
+               font-family:ui-monospace,Menlo,monospace; font-size:10.5px; letter-spacing:.08em;
+               text-transform:uppercase; color:#aab4c7; gap:6px; }
+  .tile .mse { color:var(--amber); font-size:11px; white-space:nowrap; }
+  .tile.best .cap { color:var(--green); }
+  .status { font-family:ui-monospace,Menlo,monospace; font-size:11.5px; color:var(--muted);
+            margin-top:10px; min-height:18px; line-height:1.5; }
+  .status.busy { color:var(--cyan); }
+  footer { max-width:1180px; margin:0 auto; padding:0 22px 34px; color:#6f7a8e; font-size:12px;
+           line-height:1.6; }
+  code { font-family:ui-monospace,Menlo,monospace; color:#c9d4e8; }
+  .note { font-size:12px; color:#8b94a6; margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header>
+  <div class="topnav">
+    <span>ATELIER · Step 15 · browser edition</span>
+    <span><a href="./index.html">← the story</a> &nbsp;·&nbsp; <a href="./index.html#step15">local demo (Archive open book)</a></span>
+  </div>
+  <div class="eyebrow">No server · runs entirely in your browser</div>
+  <h1>Draw from a fragment.</h1>
+  <p class="sub">Paint a fragment — or load a held-out PACS plate and hide part of it. <b>EyeCanvas</b> reads it, <b>HandAdapter</b> guesses blind, <b>CompletionHand64</b> completes the missing part, and the frozen <b>TAESD</b> decoder draws both. All weights run client-side in pure JavaScript: EyeCanvas 170,212 + HandAdapter 74,436 + CompletionHand64 525,568 + TAESD decoder 1,222,531 = <b>1,992,747 params</b> (3.99 MB float16, downloaded once, cached by your browser).</p>
+  <div class="badges">
+    <span class="badge" id="b-weights"><b>weights</b> loading…</span>
+    <span class="badge" id="b-archive"><b>open book</b> precomputed on 24 held-out samples · live Archive trim in the local demo</span>
+    <span class="badge"><b>runtime</b> pure JS · ~1.5–2 s per drawing</span>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>The fragment</h2>
+    <div class="padwrap"><canvas id="pad" width="64" height="64"></canvas><div class="tag" id="pad-tag">loading weights…</div></div>
+    <div class="row">
+      <button id="btn-sample" type="button" disabled>Load held-out plate</button>
+      <select id="domain" title="culture">
+        <option value="any">any old culture</option>
+        <option value="photo">photo</option>
+        <option value="art_painting">art painting</option>
+        <option value="cartoon">cartoon</option>
+      </select>
+      <button id="btn-clear" type="button">Clear</button>
+    </div>
+    <div class="row" id="cue-row">
+      <span class="hint" style="margin:0">Hide:</span>
+      <button id="cue-hole16" type="button" data-cue="hole16">hole 16×16</button>
+      <button id="cue-hole32" type="button" data-cue="hole32">hole 32×32</button>
+      <button id="cue-half" type="button" data-cue="half">lower half</button>
+    </div>
+    <div class="row">
+      <span class="seg">
+        <button id="tool-brush" type="button" class="active">Brush</button>
+        <button id="tool-eraser" type="button">Eraser</button>
+      </span>
+      <button class="swatch active" data-color="#d9c9a8" style="background:#d9c9a8" title="cream"></button>
+      <button class="swatch" data-color="#8d99ae" style="background:#8d99ae" title="grey"></button>
+      <button class="swatch" data-color="#6ee7ff" style="background:#6ee7ff" title="cyan"></button>
+      <button class="swatch" data-color="#ffb454" style="background:#ffb454" title="amber"></button>
+      <button class="swatch" data-color="#8ef0aa" style="background:#8ef0aa" title="green"></button>
+      <label class="picker" title="Custom brush colour"><input id="colorpick" type="color" value="#d9c9a8" aria-label="Custom brush colour"><span>custom</span></label>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)">size
+        <input id="brush" type="range" min="2" max="16" value="6" style="width:74px">
+      </label>
+    </div>
+    <div class="row">
+      <label class="chk"><input id="openbook" type="checkbox" checked disabled> Open book: precomputed Archive residual on held-out samples</label>
+    </div>
+    <div class="ref" id="ref-wrap" style="display:none">
+      <canvas id="ref" width="64" height="64"></canvas>
+      <div class="reftext" id="ref-text">Reference plate</div>
+    </div>
+    <p class="hint">Tips: the page opens on a held-out PACS test plate with a 32×32 hole. Change the hole or the plate, or paint your own fragment with the brush. The <b>open-book</b> tile is precomputed from the full 98.2 MB Archive for held-out samples (exact Step 9 residual, k = 16); for live Archive open book on any fragment run <code>python -m atelier.demo</code> locally.</p>
+  </section>
+  <section class="card">
+    <h2>What the studio draws</h2>
+    <div class="results">
+      <div class="tile" id="tile-fragment"><canvas id="cv-fragment" width="64" height="64"></canvas><div class="cap"><span>fragment</span><span class="mse"></span></div></div>
+      <div class="tile" id="tile-raw"><canvas id="cv-raw" width="64" height="64"></canvas><div class="cap"><span>blind Hand</span><span class="mse" id="mse-raw"></span></div></div>
+      <div class="tile" id="tile-completion"><canvas id="cv-completion" width="64" height="64"></canvas><div class="cap"><span>CompletionHand64</span><span class="mse" id="mse-completion"></span></div></div>
+      <div class="tile hidden" id="tile-openbook"><img id="img-openbook" alt="open book Archive residual"><div class="cap"><span>open book · Archive (precomputed)</span><span class="mse" id="mse-openbook"></span></div></div>
+    </div>
+    <div class="status" id="status">loading the studio — 3.99 MB of weights…</div>
+    <p class="note">Browser edition: blind Hand and CompletionHand64 run here on the real exported weights (float16). The Archive open-book tile for held-out samples is precomputed with the 98.2 MB Archive in Python; <code>python -m atelier.demo</code> runs the full Archive open book live for any fragment.</p>
+  </section>
+</main>
+<footer>
+  The studio: <code>EyeCanvas</code> 170,212 (frozen after Academy) → <code>HandAdapter</code> 74,436 (plastic) → frozen <code>TAESD</code> decoder 1,222,531; <code>CompletionHand64</code> 525,568. Weights: <code>docs/assets/demo/weights.bin</code> (3.99 MB float16). Exported by <code>python -m atelier.demo --export-web</code>; local server demo by <code>python -m atelier.demo</code>.
+</footer>
+<script type="module">
+import { loadStudio, pushFragment, decodeLatent } from './assets/demo/engine.mjs';
+
+const ASSET_BASE = './assets/demo';
+const S = 64;
+const CUE_BOXES = { hole16: [24, 40, 24, 40], hole32: [16, 48, 16, 48], half: [32, 64, 0, 64] };
+const CUE_NAMES = ['hole16', 'hole32', 'half'];
+
+const el = id => document.getElementById(id);
+const pad = el('pad');
+const ctx = pad.getContext('2d', { willReadFrequently: true });
+const refCv = el('ref');
+const refCtx = refCv.getContext('2d', { willReadFrequently: true });
+const cvFragment = el('cv-fragment'), cvRaw = el('cv-raw'), cvComp = el('cv-completion');
+
+let model = null, samples = [], deviceReady = false;
+let originalImg = null, originalCHW = null, currentSample = null;
+let cue = 'hole32', edited = false;
+let tool = 'brush', color = '#d9c9a8', brush = 6;
+let drawing = false, busy = false, pending = false;
+let obUserWants = true;
+let lastSampleId = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const setStatus = (t, isBusy = false) => { const s = el('status'); s.textContent = t; s.classList.toggle('busy', isBusy); };
+
+function fillBlack(c = ctx) { c.fillStyle = '#000'; c.fillRect(0, 0, S, S); }
+fillBlack();
+
+function imageDataToCHW(imgData) {
+  const d = imgData.data;
+  const out = new Float32Array(3 * S * S);
+  for (let i = 0; i < S * S; i++) {
+    out[i] = d[i * 4] / 255;
+    out[S * S + i] = d[i * 4 + 1] / 255;
+    out[2 * S * S + i] = d[i * 4 + 2] / 255;
+  }
+  return out;
+}
+function padToCHW() { return imageDataToCHW(ctx.getImageData(0, 0, S, S)); }
+function putCHW(canvas, chw) {
+  const c = canvas.getContext('2d');
+  const im = c.createImageData(S, S);
+  const d = im.data;
+  const n = S * S;
+  for (let i = 0; i < n; i++) {
+    const r = Math.round(chw[i] * 255), g = Math.round(chw[n + i] * 255), b = Math.round(chw[2 * n + i] * 255);
+    d[i * 4] = r < 0 ? 0 : r > 255 ? 255 : r;
+    d[i * 4 + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+    d[i * 4 + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    d[i * 4 + 3] = 255;
+  }
+  c.putImageData(im, 0, 0);
+}
+function mseCHW(a, b) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; }
+  return s / a.length;
+}
+
+function syncCueButtons() {
+  document.querySelectorAll('#cue-row button').forEach(b => b.classList.toggle('active', b.dataset.cue === cue));
+}
+function syncToolButtons() {
+  el('tool-brush').classList.toggle('active', tool === 'brush');
+  el('tool-eraser').classList.toggle('active', tool === 'eraser');
+}
+function canOpenBook() {
+  return !!(currentSample && cue && !edited && currentSample.openbook && currentSample.openbook[cue]);
+}
+function updateOpenBookState() {
+  const ob = el('openbook');
+  const can = canOpenBook();
+  ob.disabled = !can;
+  ob.checked = can && obUserWants;
+}
+
+function drawCueOnPad(name) {
+  ctx.putImageData(originalImg, 0, 0);
+  const [r0, r1, c0, c1] = CUE_BOXES[name];
+  ctx.fillStyle = '#000';
+  ctx.fillRect(c0, r0, c1 - c0, r1 - r0);
+  cue = name; edited = false;
+  syncCueButtons();
+  el('pad-tag').textContent = 'holding out ' + name.replace('hole', 'hole ');
+  updateOpenBookState();
+}
+
+function loadImage(url) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('image failed: ' + url));
+    im.src = url;
+  });
+}
+
+async function loadSample(applyCue = null) {
+  if (!samples.length) return;
+  const wanted = el('domain').value;
+  let pool = samples.filter(s => wanted === 'any' || s.domain === wanted);
+  if (pool.length > 1) pool = pool.filter(s => s.id !== lastSampleId);
+  const entry = pool[Math.floor(Math.random() * pool.length)];
+  lastSampleId = entry.id;
+  const img = await loadImage(ASSET_BASE + '/' + entry.file);
+  refCtx.clearRect(0, 0, S, S);
+  refCtx.drawImage(img, 0, 0, S, S);
+  originalImg = refCtx.getImageData(0, 0, S, S);
+  originalCHW = imageDataToCHW(originalImg);
+  currentSample = entry;
+  edited = false;
+  el('ref-wrap').style.display = 'flex';
+  el('ref-text').innerHTML = `Reference plate · held-out <b>${entry.domain.replace('_', ' ')}</b> test #${entry.index}<br>from PACS · never in the Archive`;
+  if (applyCue && CUE_BOXES[applyCue]) {
+    drawCueOnPad(applyCue);
+  } else {
+    ctx.putImageData(originalImg, 0, 0);
+    cue = null; syncCueButtons();
+    el('pad-tag').textContent = 'held-out plate';
+    updateOpenBookState();
+  }
+  requestComplete();
+}
+
+function strokeTo(x, y) {
+  ctx.fillStyle = tool === 'eraser' ? '#000' : color;
+  ctx.beginPath();
+  ctx.arc(x + 0.5, y + 0.5, brush / 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+function evtPos(e) {
+  const r = pad.getBoundingClientRect();
+  return [Math.floor((e.clientX - r.left) / r.width * S), Math.floor((e.clientY - r.top) / r.height * S)];
+}
+pad.addEventListener('pointerdown', e => {
+  if (!model) return;
+  pad.setPointerCapture(e.pointerId);
+  drawing = true;
+  cue = null; syncCueButtons();
+  if (currentSample) edited = true;
+  updateOpenBookState();
+  const [x, y] = evtPos(e); strokeTo(x, y);
+  el('pad-tag').textContent = currentSample ? 'edited fragment' : 'your fragment';
+});
+pad.addEventListener('pointermove', e => { if (drawing) { const [x, y] = evtPos(e); strokeTo(x, y); } });
+pad.addEventListener('pointerup', () => {
+  if (!drawing) return;
+  drawing = false;
+  requestComplete();
+});
+pad.addEventListener('pointercancel', () => { drawing = false; });
+
+function requestComplete() {
+  if (busy) { pending = true; return; }
+  runComplete();
+}
+
+async function runComplete() {
+  if (!model) return;
+  busy = true; pending = false;
+  const t0 = performance.now();
+  try {
+    const fragCHW = padToCHW();
+    putCHW(cvFragment, fragCHW);
+    const orig = originalCHW;
+    setStatus('EyeCanvas → HandAdapter → CompletionHand64 …', true);
+    await sleep(25);
+    const { zCue, zMlp } = pushFragment(model.t, fragCHW);
+
+    setStatus('rendering the blind Hand (frozen TAESD, ~0.8 s)…', true);
+    await sleep(25);
+    const raw = decodeLatent(model.t, zCue);
+    putCHW(cvRaw, raw);
+    el('mse-raw').textContent = orig ? 'MSE ' + mseCHW(raw, orig).toFixed(4) : '';
+
+    setStatus('rendering CompletionHand64 (frozen TAESD, ~0.8 s)…', true);
+    await sleep(25);
+    const comp = decodeLatent(model.t, zMlp);
+    putCHW(cvComp, comp);
+    el('mse-completion').textContent = orig ? 'MSE ' + mseCHW(comp, orig).toFixed(4) : '';
+
+    // precomputed Archive open book (held-out sample + standard cue + no edits)
+    const canOB = canOpenBook() && el('openbook').checked;
+    const tileOB = el('tile-openbook');
+    let obMse = null;
+    if (canOB) {
+      const ob = currentSample.openbook[cue];
+      el('img-openbook').src = ASSET_BASE + '/' + ob.file;
+      obMse = ob.mse_open_book;
+      el('mse-openbook').textContent = 'MSE ' + obMse.toFixed(4);
+      tileOB.classList.remove('hidden');
+    } else {
+      tileOB.classList.add('hidden');
+    }
+    // highlight best numeric MSE against the held-out reference
+    let best = null, bestV = Infinity;
+    const rawMse = orig ? mseCHW(raw, orig) : null;
+    const compMse = orig ? mseCHW(comp, orig) : null;
+    for (const [name, v] of [['raw', rawMse], ['completion', compMse], ['openbook', obMse]]) {
+      if (v != null && v < bestV) { bestV = v; best = name; }
+    }
+    el('tile-raw').classList.toggle('best', best === 'raw');
+    el('tile-completion').classList.toggle('best', best === 'completion');
+    el('tile-openbook').classList.toggle('best', best === 'openbook');
+    const secs = ((performance.now() - t0) / 1000).toFixed(2);
+    setStatus(`done in ${secs} s · 100% in your browser` +
+      (canOB ? ' · open book: precomputed from the 98.2 MB Archive (k = 16 residual)' :
+               (orig && cue && !edited ? ' · precomputed open book unavailable for this cue' : '')));
+  } catch (err) {
+    setStatus('error: ' + err.message);
+  } finally {
+    busy = false;
+    if (pending) requestComplete();
+  }
+}
+
+// ---- controls -------------------------------------------------------------
+el('btn-sample').addEventListener('click', () => loadSample(cue));
+el('domain').addEventListener('change', () => { if (model && samples.length) loadSample(cue || 'hole32'); });
+el('btn-clear').addEventListener('click', () => {
+  fillBlack(); originalImg = null; originalCHW = null; currentSample = null; edited = false;
+  cue = null; syncCueButtons();
+  el('ref-wrap').style.display = 'none';
+  el('pad-tag').textContent = 'blank canvas';
+  updateOpenBookState();
+  requestComplete();
+});
+document.querySelectorAll('#cue-row button').forEach(b => b.addEventListener('click', () => {
+  if (!originalImg) { setStatus('load a held-out plate first, or paint your own fragment.'); return; }
+  drawCueOnPad(b.dataset.cue);
+  requestComplete();
+}));
+el('tool-brush').addEventListener('click', () => { tool = 'brush'; syncToolButtons(); });
+el('tool-eraser').addEventListener('click', () => { tool = 'eraser'; syncToolButtons(); });
+document.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => {
+  color = b.dataset.color;
+  const pick = document.getElementById('colorpick');
+  pick.value = color; pick.classList.remove('active');
+  document.querySelectorAll('.swatch').forEach(x => x.classList.toggle('active', x === b));
+  tool = 'brush'; syncToolButtons();
+}));
+document.getElementById('colorpick').addEventListener('input', e => {
+  color = e.target.value;
+  document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active'));
+  e.target.classList.add('active');
+  tool = 'brush'; syncToolButtons();
+});
+el('brush').addEventListener('input', e => { brush = parseInt(e.target.value, 10); });
+el('openbook').addEventListener('change', () => {
+  obUserWants = el('openbook').checked;
+  requestComplete();
+});
+
+// ---- boot -----------------------------------------------------------------
+async function boot() {
+  try {
+    setStatus('loading 3.99 MB of float16 weights (first visit only; cached afterwards)…', true);
+    const [plt, smp] = await Promise.all([
+      loadStudio(ASSET_BASE),
+      fetch(ASSET_BASE + '/samples.json').then(r => r.ok ? r.json() : { samples: [] }).catch(() => ({ samples: [] })),
+    ]);
+    model = plt;
+    samples = smp.samples || [];
+    el('b-weights').innerHTML = `<b>weights</b> ${(model.meta.weights_bytes / 1e6).toFixed(2)} MB · seed ${model.meta.seed} · old MSE ${model.meta.old_mse.toFixed(4)}`;
+    el('btn-sample').disabled = samples.length === 0;
+    if (samples.length) {
+      await loadSample('hole32');
+    } else {
+      fillBlack(); cue = null; syncCueButtons(); updateOpenBookState();
+      el('pad-tag').textContent = 'blank canvas';
+      requestComplete();
+    }
+  } catch (err) {
+    setStatus('failed to load the studio: ' + err.message);
+  }
+}
+boot();
+</script>
+</body>
+</html>

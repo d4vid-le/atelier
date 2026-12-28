@@ -225,6 +225,93 @@ def train_demo(root: Path, seed: int = 0, device=None, weights_rel: Path = WEIGH
 
 
 # --------------------------------------------------------------------------- #
+# browser export (docs/assets/demo)
+# --------------------------------------------------------------------------- #
+WEB_REL = Path("docs") / "assets" / "demo"
+
+
+def export_web(root: Path, weights_rel: Path = WEIGHTS_REL, web_rel: Path = WEB_REL,
+               n_per_domain: int = 8, log=print) -> dict:
+    """Export float16 weights + held-out sample plates + precomputed open-book
+    tiles for the static browser demo (docs/demo.html). No server needed."""
+    web_dir = root / web_rel
+    samples_dir = web_dir / "samples"
+    samples_dir.mkdir(parents=True, exist_ok=True)
+
+    device = _select_device("auto")
+    weights_path = root / weights_rel
+    eye, hand, mlp, mu, sd, meta = load_state(weights_path, torch.device("cpu"))
+    ae = load_canvas(torch.device("cpu"))
+
+    tensors = {}
+    blobs = []
+    offset = 0
+    for prefix, mod in (("eye.", eye), ("hand.", hand), ("mlp.", mlp)):
+        for k, v in mod.state_dict().items():
+            name = prefix + k
+            arr = v.detach().cpu().half().numpy().tobytes()
+            tensors[name] = {"shape": list(v.shape), "offset": offset, "nbytes": len(arr),
+                             "dtype": "float16"}
+            blobs.append(arr)
+            offset += len(arr)
+    for k, v in ae.decoder.state_dict().items():
+        name = "dec." + k
+        arr = v.detach().cpu().half().numpy().tobytes()
+        tensors[name] = {"shape": list(v.shape), "offset": offset, "nbytes": len(arr),
+                         "dtype": "float16"}
+        blobs.append(arr)
+        offset += len(arr)
+    for name, arr in (("mu", mu.reshape(-1).float().numpy()), ("sd", sd.reshape(-1).float().numpy())):
+        b = arr.astype(np.float32).tobytes()
+        tensors[name] = {"shape": list(arr.shape), "offset": offset, "nbytes": len(b),
+                         "dtype": "float32"}
+        blobs.append(b)
+        offset += len(b)
+    (web_dir / "weights.bin").write_bytes(b"".join(blobs))
+    manifest = {"version": 1, "weights_bytes": offset, "seed": int(meta.get("seed", 0)),
+                "old_mse": float(meta.get("old_mse", 0.0)), "tensors": tensors}
+    (web_dir / "weights.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    log(f"[web] weights: {offset/1e6:.2f} MB -> {web_dir / 'weights.bin'}")
+
+    samples = []
+    if (root / "data" / "pacs" / "train.parquet").exists():
+        pacs = load_pacs(root / "data/pacs")
+        engine = DemoEngine(root, weights_path, device, load_pacs_data=True, log=log)
+        rng = np.random.default_rng(7)
+        for dom in OLD:
+            x = pacs["test"][dom]
+            idxs = np.sort(rng.choice(x.shape[0], size=min(n_per_domain, x.shape[0]),
+                                      replace=False))
+            for idx in idxs:
+                idx = int(idx)
+                sid = f"{dom}_{idx}"
+                orig = x[idx]
+                arr = (orig.permute(1, 2, 0).clamp(0, 1).numpy() * 255.0).round().astype(np.uint8)
+                Image.fromarray(arr).save(samples_dir / f"{sid}.png")
+                entry = {"id": sid, "domain": dom, "index": idx, "file": f"samples/{sid}.png",
+                         "openbook": {}}
+                for cue in CUE_NAMES:
+                    frag = make_cue(orig.unsqueeze(0), cue)[0]
+                    out = engine.complete(frag, orig, cue, True)
+                    ob_file = f"samples/ob_{sid}_{cue}.png"
+                    (samples_dir / f"ob_{sid}_{cue}.png").write_bytes(
+                        base64.b64decode(out["open_book"].split(",", 1)[1]))
+                    entry["openbook"][cue] = {
+                        "file": ob_file,
+                        "mse_open_book": float(out["mse"]["open_book"]),
+                        "mse_completion": float(out["mse"]["completion"]),
+                        "mse_raw": float(out["mse"]["raw"]),
+                    }
+                samples.append(entry)
+        (web_dir / "samples.json").write_text(json.dumps({"samples": samples}, indent=1) + "\n")
+        log(f"[web] samples: {len(samples)} held-out plates + precomputed open-book tiles")
+    else:
+        (web_dir / "samples.json").write_text(json.dumps({"samples": []}) + "\n")
+        log("[web] no data/pacs: samples.json left empty (draw-from-scratch only)")
+    return {"weights_bytes": offset, "n_samples": len(samples)}
+
+
+# --------------------------------------------------------------------------- #
 # image helpers
 # --------------------------------------------------------------------------- #
 def to_data_url(img: torch.Tensor) -> str:
@@ -418,6 +505,13 @@ PAGE = r"""<!doctype html>
   .seg button + button { border-left:1px solid #2b3850; }
   .swatch { width:22px; height:22px; padding:0; border-radius:50%; border:2px solid #2b3850; }
   .swatch.active { border-color:var(--cyan); }
+  input[type="color"] { width:26px; height:26px; padding:0; border:2px solid #2b3850; border-radius:50%;
+                        background:none; cursor:pointer; -webkit-appearance:none; appearance:none; }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding:0; }
+  input[type="color"]::-webkit-color-swatch { border:none; border-radius:50%; }
+  input[type="color"]::-moz-color-swatch { border:none; border-radius:50%; }
+  input[type="color"].active { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(110,231,255,.28); }
+  .picker { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--muted); cursor:pointer; }
   label.chk { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:#cdd3df; }
   .hint { color:var(--muted); font-size:12px; line-height:1.5; margin:6px 0 0; }
   .ref { display:flex; align-items:center; gap:12px; margin-top:10px; }
@@ -484,6 +578,7 @@ PAGE = r"""<!doctype html>
       <button class="swatch" data-color="#6ee7ff" style="background:#6ee7ff" title="cyan"></button>
       <button class="swatch" data-color="#ffb454" style="background:#ffb454" title="amber"></button>
       <button class="swatch" data-color="#8ef0aa" style="background:#8ef0aa" title="green"></button>
+      <label class="picker" title="Custom brush colour"><input id="colorpick" type="color" value="#d9c9a8" aria-label="Custom brush colour"><span>custom</span></label>
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)">size
         <input id="brush" type="range" min="2" max="16" value="6" style="width:74px">
       </label>
@@ -701,9 +796,17 @@ el('tool-brush').addEventListener('click', () => { tool = 'brush'; syncToolButto
 el('tool-eraser').addEventListener('click', () => { tool = 'eraser'; syncToolButtons(); });
 document.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => {
   color = b.dataset.color;
+  const pick = document.getElementById('colorpick');
+  pick.value = color; pick.classList.remove('active');
   document.querySelectorAll('.swatch').forEach(x => x.classList.toggle('active', x === b));
   tool = 'brush'; syncToolButtons();
 }));
+document.getElementById('colorpick').addEventListener('input', e => {
+  color = e.target.value;
+  document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active'));
+  e.target.classList.add('active');
+  tool = 'brush'; syncToolButtons();
+});
 el('brush').addEventListener('input', e => { brush = parseInt(e.target.value, 10); });
 el('openbook').addEventListener('change', () => { requestComplete(); });
 el('domain').addEventListener('change', () => { if (original) loadSample(); });
@@ -804,6 +907,8 @@ def serve(root: Path, weights_path: Path, host: str, port: int, device_name: str
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="ATELIER step 15 - draw from a fragment (local demo)")
     ap.add_argument("--train", action="store_true", help="train + export weights and results/demo")
+    ap.add_argument("--export-web", action="store_true",
+                    help="export float16 weights + samples for the static browser demo")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="auto", choices=["auto", "cpu", "mps"])
     ap.add_argument("--host", default="127.0.0.1")
@@ -819,6 +924,11 @@ def main(argv=None) -> None:
 
     if args.train:
         train_demo(root, seed=args.seed, device=_select_device(args.device))
+        return
+    if args.export_web:
+        if not weights_path.exists():
+            train_demo(root, seed=args.seed, device=_select_device(args.device))
+        export_web(root, weights_rel=Path(args.weights))
         return
     if not weights_path.exists():
         print(f"[demo] {weights_path} not found — training it first (~1 min)", flush=True)

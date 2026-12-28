@@ -661,8 +661,31 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(tuple(back.shape), (3, 64, 64))
             self.assertLess(float((back - img).abs().max()), 0.01)
             self.assertIn("/api/complete", PAGE)
+            self.assertIn('type="color"', PAGE)
+            self.assertIn('id="colorpick"', PAGE)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_web_export_assets_and_color_picker(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        web = root / "docs" / "assets" / "demo"
+        html = (root / "docs" / "demo.html").read_text()
+        self.assertIn('type="color"', html)
+        self.assertIn('id="colorpick"', html)
+        manifest = json.loads((web / "weights.json").read_text())
+        self.assertEqual(manifest["weights_bytes"], (web / "weights.bin").stat().st_size)
+        params = sum(int(np.prod(t["shape"])) for k, t in manifest["tensors"].items()
+                     if k not in ("mu", "sd"))
+        self.assertEqual(params, 170212 + 74436 + 525568 + 1222531)
+        samples = json.loads((web / "samples.json").read_text())["samples"]
+        self.assertEqual(len(samples), 24)
+        for s in samples:
+            self.assertTrue((web / s["file"]).exists())
+            for cue in ("hole16", "hole32", "half"):
+                ob = s["openbook"][cue]
+                self.assertTrue((web / ob["file"]).exists())
+                self.assertGreater(ob["mse_open_book"], 0.0)
 
 
 if __name__ == "__main__":

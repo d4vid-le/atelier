@@ -1,0 +1,628 @@
+{
+ "samples": [
+  {
+   "id": "photo_74",
+   "domain": "photo",
+   "index": 74,
+   "file": "samples/photo_74.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_74_hole16.png",
+     "mse_open_book": 0.010470147244632244,
+     "mse_completion": 0.011249277740716934,
+     "mse_raw": 0.013554294593632221
+    },
+    "hole32": {
+     "file": "samples/ob_photo_74_hole32.png",
+     "mse_open_book": 0.015970470383763313,
+     "mse_completion": 0.019932957366108894,
+     "mse_raw": 0.04000717028975487
+    },
+    "half": {
+     "file": "samples/ob_photo_74_half.png",
+     "mse_open_book": 0.028139902278780937,
+     "mse_completion": 0.027979105710983276,
+     "mse_raw": 0.10070965439081192
+    }
+   }
+  },
+  {
+   "id": "photo_190",
+   "domain": "photo",
+   "index": 190,
+   "file": "samples/photo_190.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_190_hole16.png",
+     "mse_open_book": 0.007123878691345453,
+     "mse_completion": 0.008041509427130222,
+     "mse_raw": 0.00908955279737711
+    },
+    "hole32": {
+     "file": "samples/ob_photo_190_hole32.png",
+     "mse_open_book": 0.016121476888656616,
+     "mse_completion": 0.01810506545007229,
+     "mse_raw": 0.04450714588165283
+    },
+    "half": {
+     "file": "samples/ob_photo_190_half.png",
+     "mse_open_book": 0.0244801864027977,
+     "mse_completion": 0.02929258905351162,
+     "mse_raw": 0.08188223093748093
+    }
+   }
+  },
+  {
+   "id": "photo_204",
+   "domain": "photo",
+   "index": 204,
+   "file": "samples/photo_204.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_204_hole16.png",
+     "mse_open_book": 0.010925140231847763,
+     "mse_completion": 0.011037890799343586,
+     "mse_raw": 0.019667193293571472
+    },
+    "hole32": {
+     "file": "samples/ob_photo_204_hole32.png",
+     "mse_open_book": 0.014994661323726177,
+     "mse_completion": 0.015651823952794075,
+     "mse_raw": 0.057735342532396317
+    },
+    "half": {
+     "file": "samples/ob_photo_204_half.png",
+     "mse_open_book": 0.021436184644699097,
+     "mse_completion": 0.018803946673870087,
+     "mse_raw": 0.11601444333791733
+    }
+   }
+  },
+  {
+   "id": "photo_224",
+   "domain": "photo",
+   "index": 224,
+   "file": "samples/photo_224.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_224_hole16.png",
+     "mse_open_book": 0.022151554003357887,
+     "mse_completion": 0.02245698682963848,
+     "mse_raw": 0.03850850090384483
+    },
+    "hole32": {
+     "file": "samples/ob_photo_224_hole32.png",
+     "mse_open_book": 0.028043076395988464,
+     "mse_completion": 0.02649421989917755,
+     "mse_raw": 0.13668812811374664
+    },
+    "half": {
+     "file": "samples/ob_photo_224_half.png",
+     "mse_open_book": 0.09022340923547745,
+     "mse_completion": 0.09069746732711792,
+     "mse_raw": 0.3026554584503174
+    }
+   }
+  },
+  {
+   "id": "photo_256",
+   "domain": "photo",
+   "index": 256,
+   "file": "samples/photo_256.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_256_hole16.png",
+     "mse_open_book": 0.009235203266143799,
+     "mse_completion": 0.009560756385326385,
+     "mse_raw": 0.03979403153061867
+    },
+    "hole32": {
+     "file": "samples/ob_photo_256_hole32.png",
+     "mse_open_book": 0.02240864932537079,
+     "mse_completion": 0.017408376559615135,
+     "mse_raw": 0.11869267374277115
+    },
+    "half": {
+     "file": "samples/ob_photo_256_half.png",
+     "mse_open_book": 0.018618734553456306,
+     "mse_completion": 0.02341153658926487,
+     "mse_raw": 0.16835258901119232
+    }
+   }
+  },
+  {
+   "id": "photo_276",
+   "domain": "photo",
+   "index": 276,
+   "file": "samples/photo_276.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_276_hole16.png",
+     "mse_open_book": 0.007779685780405998,
+     "mse_completion": 0.008304900489747524,
+     "mse_raw": 0.05128098651766777
+    },
+    "hole32": {
+     "file": "samples/ob_photo_276_hole32.png",
+     "mse_open_book": 0.02664516307413578,
+     "mse_completion": 0.027881629765033722,
+     "mse_raw": 0.1358070820569992
+    },
+    "half": {
+     "file": "samples/ob_photo_276_half.png",
+     "mse_open_book": 0.024376889690756798,
+     "mse_completion": 0.030130788683891296,
+     "mse_raw": 0.17128975689411163
+    }
+   }
+  },
+  {
+   "id": "photo_295",
+   "domain": "photo",
+   "index": 295,
+   "file": "samples/photo_295.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_295_hole16.png",
+     "mse_open_book": 0.012964555062353611,
+     "mse_completion": 0.012246930040419102,
+     "mse_raw": 0.053888484835624695
+    },
+    "hole32": {
+     "file": "samples/ob_photo_295_hole32.png",
+     "mse_open_book": 0.03670733794569969,
+     "mse_completion": 0.03432746231555939,
+     "mse_raw": 0.1406988799571991
+    },
+    "half": {
+     "file": "samples/ob_photo_295_half.png",
+     "mse_open_book": 0.03203897550702095,
+     "mse_completion": 0.03330643102526665,
+     "mse_raw": 0.2729012966156006
+    }
+   }
+  },
+  {
+   "id": "photo_308",
+   "domain": "photo",
+   "index": 308,
+   "file": "samples/photo_308.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_photo_308_hole16.png",
+     "mse_open_book": 0.009267961606383324,
+     "mse_completion": 0.009363443590700626,
+     "mse_raw": 0.043457090854644775
+    },
+    "hole32": {
+     "file": "samples/ob_photo_308_hole32.png",
+     "mse_open_book": 0.012045827694237232,
+     "mse_completion": 0.014850114472210407,
+     "mse_raw": 0.11453703045845032
+    },
+    "half": {
+     "file": "samples/ob_photo_308_half.png",
+     "mse_open_book": 0.018537091091275215,
+     "mse_completion": 0.027509303763508797,
+     "mse_raw": 0.18841718137264252
+    }
+   }
+  },
+  {
+   "id": "art_painting_48",
+   "domain": "art_painting",
+   "index": 48,
+   "file": "samples/art_painting_48.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_48_hole16.png",
+     "mse_open_book": 0.03492988646030426,
+     "mse_completion": 0.03441307693719864,
+     "mse_raw": 0.03609414026141167
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_48_hole32.png",
+     "mse_open_book": 0.040145400911569595,
+     "mse_completion": 0.04404136911034584,
+     "mse_raw": 0.06320521980524063
+    },
+    "half": {
+     "file": "samples/ob_art_painting_48_half.png",
+     "mse_open_book": 0.1059974730014801,
+     "mse_completion": 0.09278043359518051,
+     "mse_raw": 0.21766693890094757
+    }
+   }
+  },
+  {
+   "id": "art_painting_53",
+   "domain": "art_painting",
+   "index": 53,
+   "file": "samples/art_painting_53.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_53_hole16.png",
+     "mse_open_book": 0.034070152789354324,
+     "mse_completion": 0.03393406793475151,
+     "mse_raw": 0.05851654335856438
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_53_hole32.png",
+     "mse_open_book": 0.041831810027360916,
+     "mse_completion": 0.04415283724665642,
+     "mse_raw": 0.11467009782791138
+    },
+    "half": {
+     "file": "samples/ob_art_painting_53_half.png",
+     "mse_open_book": 0.07169323414564133,
+     "mse_completion": 0.07136748731136322,
+     "mse_raw": 0.21017861366271973
+    }
+   }
+  },
+  {
+   "id": "art_painting_123",
+   "domain": "art_painting",
+   "index": 123,
+   "file": "samples/art_painting_123.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_123_hole16.png",
+     "mse_open_book": 0.014079277403652668,
+     "mse_completion": 0.01370421051979065,
+     "mse_raw": 0.03583599254488945
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_123_hole32.png",
+     "mse_open_book": 0.016206208616495132,
+     "mse_completion": 0.016560349613428116,
+     "mse_raw": 0.08597773313522339
+    },
+    "half": {
+     "file": "samples/ob_art_painting_123_half.png",
+     "mse_open_book": 0.024033889174461365,
+     "mse_completion": 0.028097808361053467,
+     "mse_raw": 0.13569733500480652
+    }
+   }
+  },
+  {
+   "id": "art_painting_140",
+   "domain": "art_painting",
+   "index": 140,
+   "file": "samples/art_painting_140.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_140_hole16.png",
+     "mse_open_book": 0.011231032200157642,
+     "mse_completion": 0.011880100704729557,
+     "mse_raw": 0.030693745240569115
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_140_hole32.png",
+     "mse_open_book": 0.01792418211698532,
+     "mse_completion": 0.019462263211607933,
+     "mse_raw": 0.10898072272539139
+    },
+    "half": {
+     "file": "samples/ob_art_painting_140_half.png",
+     "mse_open_book": 0.027314992621541023,
+     "mse_completion": 0.03026052564382553,
+     "mse_raw": 0.17901992797851562
+    }
+   }
+  },
+  {
+   "id": "art_painting_190",
+   "domain": "art_painting",
+   "index": 190,
+   "file": "samples/art_painting_190.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_190_hole16.png",
+     "mse_open_book": 0.022240832448005676,
+     "mse_completion": 0.0222795233130455,
+     "mse_raw": 0.03184041753411293
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_190_hole32.png",
+     "mse_open_book": 0.0326378308236599,
+     "mse_completion": 0.03229178860783577,
+     "mse_raw": 0.06706225872039795
+    },
+    "half": {
+     "file": "samples/ob_art_painting_190_half.png",
+     "mse_open_book": 0.04089168831706047,
+     "mse_completion": 0.04085978493094444,
+     "mse_raw": 0.14611920714378357
+    }
+   }
+  },
+  {
+   "id": "art_painting_322",
+   "domain": "art_painting",
+   "index": 322,
+   "file": "samples/art_painting_322.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_322_hole16.png",
+     "mse_open_book": 0.006772813852876425,
+     "mse_completion": 0.0064734346233308315,
+     "mse_raw": 0.038634903728961945
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_322_hole32.png",
+     "mse_open_book": 0.011239130049943924,
+     "mse_completion": 0.01192527636885643,
+     "mse_raw": 0.12016739696264267
+    },
+    "half": {
+     "file": "samples/ob_art_painting_322_half.png",
+     "mse_open_book": 0.011261657811701298,
+     "mse_completion": 0.015511554665863514,
+     "mse_raw": 0.1746051162481308
+    }
+   }
+  },
+  {
+   "id": "art_painting_330",
+   "domain": "art_painting",
+   "index": 330,
+   "file": "samples/art_painting_330.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_330_hole16.png",
+     "mse_open_book": 0.006398227531462908,
+     "mse_completion": 0.007086714264005423,
+     "mse_raw": 0.009972416795790195
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_330_hole32.png",
+     "mse_open_book": 0.00999982375651598,
+     "mse_completion": 0.011631998233497143,
+     "mse_raw": 0.05279804393649101
+    },
+    "half": {
+     "file": "samples/ob_art_painting_330_half.png",
+     "mse_open_book": 0.01429563295096159,
+     "mse_completion": 0.018946491181850433,
+     "mse_raw": 0.04834185168147087
+    }
+   }
+  },
+  {
+   "id": "art_painting_333",
+   "domain": "art_painting",
+   "index": 333,
+   "file": "samples/art_painting_333.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_art_painting_333_hole16.png",
+     "mse_open_book": 0.014030585996806622,
+     "mse_completion": 0.014648030512034893,
+     "mse_raw": 0.027752870693802834
+    },
+    "hole32": {
+     "file": "samples/ob_art_painting_333_hole32.png",
+     "mse_open_book": 0.022612303495407104,
+     "mse_completion": 0.023385144770145416,
+     "mse_raw": 0.10205315798521042
+    },
+    "half": {
+     "file": "samples/ob_art_painting_333_half.png",
+     "mse_open_book": 0.02422625757753849,
+     "mse_completion": 0.027874065563082695,
+     "mse_raw": 0.1685228943824768
+    }
+   }
+  },
+  {
+   "id": "cartoon_236",
+   "domain": "cartoon",
+   "index": 236,
+   "file": "samples/cartoon_236.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_236_hole16.png",
+     "mse_open_book": 0.02716156654059887,
+     "mse_completion": 0.02739655040204525,
+     "mse_raw": 0.04891863837838173
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_236_hole32.png",
+     "mse_open_book": 0.04003080353140831,
+     "mse_completion": 0.042077336460351944,
+     "mse_raw": 0.14465688169002533
+    },
+    "half": {
+     "file": "samples/ob_cartoon_236_half.png",
+     "mse_open_book": 0.07217646390199661,
+     "mse_completion": 0.07286902517080307,
+     "mse_raw": 0.41520223021507263
+    }
+   }
+  },
+  {
+   "id": "cartoon_256",
+   "domain": "cartoon",
+   "index": 256,
+   "file": "samples/cartoon_256.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_256_hole16.png",
+     "mse_open_book": 0.016902003437280655,
+     "mse_completion": 0.01677812449634075,
+     "mse_raw": 0.027684053406119347
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_256_hole32.png",
+     "mse_open_book": 0.03520769625902176,
+     "mse_completion": 0.04155059531331062,
+     "mse_raw": 0.10755091905593872
+    },
+    "half": {
+     "file": "samples/ob_cartoon_256_half.png",
+     "mse_open_book": 0.04360745847225189,
+     "mse_completion": 0.04573998227715492,
+     "mse_raw": 0.25385862588882446
+    }
+   }
+  },
+  {
+   "id": "cartoon_269",
+   "domain": "cartoon",
+   "index": 269,
+   "file": "samples/cartoon_269.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_269_hole16.png",
+     "mse_open_book": 0.025191696360707283,
+     "mse_completion": 0.024694574996829033,
+     "mse_raw": 0.044785309582948685
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_269_hole32.png",
+     "mse_open_book": 0.03143778070807457,
+     "mse_completion": 0.03087846003472805,
+     "mse_raw": 0.09621647000312805
+    },
+    "half": {
+     "file": "samples/ob_cartoon_269_half.png",
+     "mse_open_book": 0.06627655029296875,
+     "mse_completion": 0.07313728332519531,
+     "mse_raw": 0.1659688800573349
+    }
+   }
+  },
+  {
+   "id": "cartoon_291",
+   "domain": "cartoon",
+   "index": 291,
+   "file": "samples/cartoon_291.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_291_hole16.png",
+     "mse_open_book": 0.009096303954720497,
+     "mse_completion": 0.00933168176561594,
+     "mse_raw": 0.03640647232532501
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_291_hole32.png",
+     "mse_open_book": 0.014518939889967442,
+     "mse_completion": 0.012333489023149014,
+     "mse_raw": 0.15126432478427887
+    },
+    "half": {
+     "file": "samples/ob_cartoon_291_half.png",
+     "mse_open_book": 0.02385406196117401,
+     "mse_completion": 0.026763344183564186,
+     "mse_raw": 0.3873789608478546
+    }
+   }
+  },
+  {
+   "id": "cartoon_327",
+   "domain": "cartoon",
+   "index": 327,
+   "file": "samples/cartoon_327.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_327_hole16.png",
+     "mse_open_book": 0.017638692632317543,
+     "mse_completion": 0.01737239956855774,
+     "mse_raw": 0.03832737356424332
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_327_hole32.png",
+     "mse_open_book": 0.02530723623931408,
+     "mse_completion": 0.027957463636994362,
+     "mse_raw": 0.13467328250408173
+    },
+    "half": {
+     "file": "samples/ob_cartoon_327_half.png",
+     "mse_open_book": 0.033716633915901184,
+     "mse_completion": 0.03801794350147247,
+     "mse_raw": 0.36451926827430725
+    }
+   }
+  },
+  {
+   "id": "cartoon_370",
+   "domain": "cartoon",
+   "index": 370,
+   "file": "samples/cartoon_370.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_370_hole16.png",
+     "mse_open_book": 0.02361009083688259,
+     "mse_completion": 0.024512700736522675,
+     "mse_raw": 0.049378570169210434
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_370_hole32.png",
+     "mse_open_book": 0.0319027453660965,
+     "mse_completion": 0.027786841616034508,
+     "mse_raw": 0.12235035747289658
+    },
+    "half": {
+     "file": "samples/ob_cartoon_370_half.png",
+     "mse_open_book": 0.04189947247505188,
+     "mse_completion": 0.03826713189482689,
+     "mse_raw": 0.35133934020996094
+    }
+   }
+  },
+  {
+   "id": "cartoon_376",
+   "domain": "cartoon",
+   "index": 376,
+   "file": "samples/cartoon_376.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_376_hole16.png",
+     "mse_open_book": 0.016678445041179657,
+     "mse_completion": 0.017586447298526764,
+     "mse_raw": 0.05087212100625038
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_376_hole32.png",
+     "mse_open_book": 0.025212369859218597,
+     "mse_completion": 0.026537984609603882,
+     "mse_raw": 0.144303098320961
+    },
+    "half": {
+     "file": "samples/ob_cartoon_376_half.png",
+     "mse_open_book": 0.06926417350769043,
+     "mse_completion": 0.06860878318548203,
+     "mse_raw": 0.2873135805130005
+    }
+   }
+  },
+  {
+   "id": "cartoon_462",
+   "domain": "cartoon",
+   "index": 462,
+   "file": "samples/cartoon_462.png",
+   "openbook": {
+    "hole16": {
+     "file": "samples/ob_cartoon_462_hole16.png",
+     "mse_open_book": 0.023547539487481117,
+     "mse_completion": 0.024531399831175804,
+     "mse_raw": 0.0310610830783844
+    },
+    "hole32": {
+     "file": "samples/ob_cartoon_462_hole32.png",
+     "mse_open_book": 0.031139997765421867,
+     "mse_completion": 0.032967451959848404,
+     "mse_raw": 0.16167116165161133
+    },
+    "half": {
+     "file": "samples/ob_cartoon_462_half.png",
+     "mse_open_book": 0.0471390001475811,
+     "mse_completion": 0.05124808847904205,
+     "mse_raw": 0.42862841486930847
+    }
+   }
+  }
+ ]
+}

@@ -9,6 +9,8 @@
 
 **The 3D architecture page:** [`docs/index.html`](docs/index.html) — open it locally, or see the live GitHub Pages site: <https://d4vid-le.github.io/atelier/>
 
+**The live browser demo:** <https://d4vid-le.github.io/atelier/demo.html> — the 64×64 studio runs **100% client-side in pure JavaScript** (3.99 MB float16 weights, no server). Paint a fragment or load a held-out PACS plate, hide a hole or the lower half, and compare the blind Hand, CompletionHand64 and the Archive open-book trim (precomputed on 24 held-out samples; the local page adds the live Archive open book for any fragment).
+
 <p align="center">
   <a href="docs/index.html"><img src="docs/assets/hero.png" alt="The ATELIER 3D studio: the Eye (EyeCanvas), the Hand (HandAdapter), the Canvas (TAESD decoder), the Connoisseur, the Archive and the Period Eye around a glowing floor" width="900"></a>
   <br><sub><em>The 3D studio — click a node to read its code name, parameter count and role (the easel animates the v0 Fashion-MNIST showcase; the node cards describe the frozen-canvas studio used in Steps 6–15).</em></sub>
@@ -117,6 +119,7 @@ python -m atelier.compressed   # step 12: the Compressed Open Book — 0.14–0.
 python -m atelier.longlife     # step 13: the Long Life — 1,000 continuous steps, bounded hot memory, lossless cold Archive (~2 min, 3 seeds)
 python -m atelier.fullplate    # step 14: the Full Plate — frozen TAESD studio at 256×256 RGB (~23 min, 3 seeds)
 python -m atelier.demo --train # step 15: train + export the local demo weights (~50 s)
+python -m atelier.demo --export-web  # step 15: export float16 weights + samples for the static browser demo (~11 s)
 python -m atelier.demo         # step 15: serve "Draw from a Fragment" at http://127.0.0.1:8000
 python -m unittest discover -s tests -v   # 50 tests
 ```
@@ -781,25 +784,25 @@ PACS images are natively 227×227; Steps 6–13 lived at 64×64 and Step 8 stopp
 
 ## Step 15 — Draw from a Fragment (v2.2): the studio in a local web page
 
-*Commands:* `python -m atelier.demo` (serve `http://127.0.0.1:8000`) · `python -m atelier.demo --train` (retrain + export, ~50 s) → [`results/demo/`](results/demo/) · weights: [`demo/demo_state.npz`](demo/demo_state.npz) (1.43 MB, float16)
+*Commands:* **live browser demo** <https://d4vid-le.github.io/atelier/demo.html> · `python -m atelier.demo --export-web` (rebuild `docs/assets/demo/`, ~11 s) · `python -m atelier.demo` (local server at `http://127.0.0.1:8000`) · `python -m atelier.demo --train` (retrain + export, ~50 s) → [`results/demo/`](results/demo/) · weights: [`demo/demo_state.npz`](demo/demo_state.npz) (1.43 MB, float16)
 
-A small local web demo wraps the 64×64 frozen-canvas studio into one page: paint a fragment with the brush / eraser / colours, or load a held-out PACS plate and hide a 16×16 hole, 32×32 hole, or the lower half. The server runs **EyeCanvas → HandAdapter** for the blind guess, **CompletionHand64** for the completion, and — when `data/pacs` is present — the **Step 9 Archive open book**: the 16 nearest raw Archive plates by visible-pixel distance, weighted residual, decoded through frozen TAESD. MSE against the held-out plate is shown on every tile. It runs on MPS or CPU; without `data/pacs`, drawing from scratch and completion still work.
+Two surfaces wrap the 64×64 frozen-canvas studio into one page — paint a fragment with the brush / eraser / colours, or load a held-out PACS plate and hide a 16×16 hole, 32×32 hole, or the lower half. **EyeCanvas → HandAdapter** gives the blind guess, **CompletionHand64** completes it, frozen TAESD decodes both, and the **Step 9 Archive open book** (16 nearest raw Archive plates by visible-pixel distance, weighted residual) trims the completion. MSE against the held-out plate is shown on every tile.
 
-<p align="center"><img src="docs/assets/demo_screenshot.png" alt="Draw from a Fragment — the local ATELIER web demo with a held-out cartoon plate, a 32×32 hole, blind Hand, CompletionHand64 and Archive open book" width="860"></p>
+<p align="center"><a href="https://d4vid-le.github.io/atelier/demo.html"><img src="docs/assets/demo_browser.png" alt="Draw from a Fragment — browser edition: held-out cartoon plate with a 32×32 hole, blind Hand, CompletionHand64 and precomputed Archive open book; runs 100% client-side" width="880"></a></p>
 
-- **Exact Step 9 effect, live in the browser.** Seed 0 retrain with the Step 9 protocol: archive-streamed Hand old MSE 0.0124; held-out cues raw 0.0333 / 0.1022 / 0.2160 → closed-book CompletionHand64 **0.0153 / 0.0229 / 0.0358** → open-book Archive residual **0.0152 / 0.0218 / 0.0340** (+0.93% / +5.25% / +4.96%).
-- **Fast enough to feel live.** A single completion round trip takes ~0.6 s cold and ~7 ms warm on MPS; the Archive latents for 7,993 plates build in ~0.3 s.
-- **What ships.** `EyeCanvas` 170,212 + `HandAdapter` 74,436 + `CompletionHand64` 525,568 = **770,216 params**, stored float16 in **1.43 MB**; the TAESD canvas (2.45M) is loaded frozen from diffusers; the 98.2 MB Archive is loaded from local PACS when present. `python -m atelier.demo --no-pacs` serves draw-only without PACS.
+- **Browser edition — no server, no install.** `docs/demo.html` + `docs/assets/demo/` run the whole studio client-side in pure JavaScript (`engine.mjs`): EyeCanvas 170,212 + HandAdapter 74,436 + CompletionHand64 525,568 + frozen TAESD decoder 1,222,531 = **1,992,747 params**, 3.99 MB float16. Weights load once (cached), then a completion takes ~1.9 s in the browser. Parity against PyTorch: latent MAE ~3×10⁻⁷; decoded pixel MAE ~7×10⁻⁵ (fp16 weights); displayed MSE matches Python to 4 decimals. 24 held-out PACS sample plates + 72 precomputed Archive open-book tiles ship alongside, so held-out samples show all four tiles; drawing from scratch runs live.
+- **Local Python page — live Archive open book for any fragment.** `python -m atelier.demo` serves the same UI with a Python backend: the Archive latents for all 7,993 plates build in ~0.3 s, a completion round trip is ~0.6 s cold / ~7 ms warm on MPS, and the open book is computed live for the current cue. Seed 0 retrain with the Step 9 protocol: archive-streamed Hand old MSE 0.0124; held-out cues raw 0.0333 / 0.1022 / 0.2160 → closed-book CompletionHand64 **0.0153 / 0.0229 / 0.0358** → open-book Archive residual **0.0152 / 0.0218 / 0.0340** (+0.93% / +5.25% / +4.96%). `--no-pacs` serves draw-only without PACS.
+- **What ships.** `demo/demo_state.npz` (1.43 MB float16: Eye + Hand + CompletionHand64), `docs/demo.html` + `docs/assets/demo/{engine.mjs, weights.bin, weights.json, samples/}`, `src/atelier/demo.py`, screenshots, `results/demo/`.
 
-<p align="center"><img src="docs/assets/demo_draw.png" alt="Drawing a fragment from scratch: the studio completes a painted house roof and wall" width="720"></p>
+<p align="center"><img src="docs/assets/demo_screenshot.png" alt="The local Python edition: held-out cartoon plate, 32×32 hole, blind Hand, CompletionHand64 and live Archive open book" width="860"></p>
 
 ### Step-15 verdict
 
 | Question | Answer |
 |---|---|
-| Can the studio be wrapped into a real interactive demo? | **Yes** — one local page: paint or occlude a plate; blind Hand vs CompletionHand64 vs Archive residual; MSE live. |
+| Can the studio be wrapped into a real interactive demo? | **Yes** — live in the browser (3.99 MB float16, pure JS) and as a local Python server with live Archive open book. |
 | Does it reproduce the Step 9 open book? | **Yes** — seed 0 held-out cues: closed MLP 0.0153 / 0.0229 / 0.0358 → open book 0.0152 / 0.0218 / 0.0340 (+0.93% / +5.25% / +4.96%). |
-| What ships? | `demo/demo_state.npz` (1.43 MB float16), `src/atelier/demo.py`, two screenshots, `results/demo/`. |
+| What ships? | `demo/demo_state.npz` (1.43 MB), `docs/demo.html` + `docs/assets/demo/` (4.6 MB: JS engine, weights, 24 samples + 72 open-book tiles), `src/atelier/demo.py`. |
 
 ---
 
@@ -810,7 +813,9 @@ atelier/
 ├── README.md                  ← you are here
 ├── docs/
 │   ├── index.html             ← the 3D architecture page (three.js, vendored)
+│   ├── demo.html              ← step 15: live browser demo (pure JS, no server)
 │   ├── assets/                ← figures + sample plates used by the page
+│   │   └── demo/              ← engine.mjs + weights.bin (3.99 MB fp16) + 24 samples + 72 open-book tiles
 │   └── vendor/                ← three.module.min.js r170 + OrbitControls
 ├── src/atelier/
 │   ├── config.py              ← periods, budgets, hyper-parameters

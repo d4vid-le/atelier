@@ -1535,6 +1535,89 @@ def fig_longlife(out_dir: Path, agg: dict):
     plt.close(fig)
 
 
+def fig_learnedbook(out_dir: Path, agg: dict):
+    """Step-16 figure: can a small parametric corrector distil the Archive's residual trim?"""
+    held = agg["held_out"]
+    cues = agg["config"]["cues"]
+    cue_labels = {"hole16": "hole 16×16", "hole32": "hole 32×32", "half": "lower half"}
+    methods = ["closed_mlp", "learned_openbook", "archive_openbook"]
+    labels = {"closed_mlp": "closed-book CompletionHand64",
+              "learned_openbook": "+ learned corrector (656k params, no Archive)",
+              "archive_openbook": "+ Archive open book (98.2 MB, k = 16)"}
+    colors = {"closed_mlp": PERIOD_COLORS[0], "learned_openbook": PERIOD_COLORS[2],
+              "archive_openbook": PERIOD_COLORS[4]}
+
+    fig, axes = _new_fig(1, 2, figsize=(14.2, 5.8),
+                         gridspec_kw={"width_ratios": [1.12, 1.0]})
+
+    # ---- (a) held-out completion MSE by cue ----------------------------------
+    ax = axes[0]
+    _style(ax)
+    xs = np.arange(len(cues))
+    n = len(methods)
+    w = 0.78 / n
+    allv = []
+    for i, m in enumerate(methods):
+        vals = [held[c][m]["mean"] for c in cues]
+        errs = [held[c][m]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=colors[m], label=labels[m],
+               yerr=errs, capsize=2, error_kw=dict(ecolor=INK, lw=0.9), zorder=3)
+        for p, v in zip(pos, vals):
+            ax.text(p, v * 1.05, f"{v:.4f}", ha="center", va="bottom", fontsize=7.2, color=INK)
+        allv.extend(vals)
+    ax.set_yscale("log")
+    ax.set_ylim(min(allv) * 0.62, max(allv) * 1.9)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([cue_labels[c] for c in cues], fontsize=8.8, color=INK)
+    ax.set_ylabel("held-out completion MSE  (old domains, log)", fontsize=9.2, color=INK)
+    ax.set_title("(a) Held-out plates: closed MLP vs learned vs Archive",
+                 loc="left", fontsize=11.3, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=6.9, frameon=False, loc="upper left")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    # ---- (b) relative trim vs closed-book MLP --------------------------------
+    ax = axes[1]
+    _style(ax)
+    pairs = [("learned_gain_pct", "learned corrector", PERIOD_COLORS[2]),
+             ("archive_gain_pct", "Archive open book (98.2 MB)", PERIOD_COLORS[4])]
+    n = len(pairs)
+    w = 0.56 / n
+    vals_all = []
+    for i, (key, lab, col) in enumerate(pairs):
+        vals = [held[c][key]["mean"] for c in cues]
+        errs = [held[c][key]["std"] for c in cues]
+        pos = xs + (i - (n - 1) / 2) * w
+        ax.bar(pos, vals, width=w * 0.9, color=col, label=lab, yerr=errs, capsize=3,
+               error_kw=dict(ecolor=INK, lw=1.0), zorder=3)
+        for p, v, e in zip(pos, vals, errs):
+            ax.text(p, v + (e if v >= 0 else -e) + (0.12 if v >= 0 else -0.12),
+                    f"{v:+.2f}%", ha="center", va="bottom" if v >= 0 else "top",
+                    fontsize=7.8, color=INK)
+        vals_all.extend([abs(v) + e for v, e in zip(vals, errs)])
+    ax.axhline(0.0, color=INK, lw=1.0, alpha=0.85, zorder=2)
+    span = max(vals_all + [1.0])
+    ax.set_ylim(-0.45 * span, 1.35 * span)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([f"{cue_labels[c]}\n(closed MLP {held[c]['closed_mlp']['mean']:.4f})"
+                        for c in cues], fontsize=8.6, color=INK)
+    ax.set_ylabel("MSE change vs closed-book MLP  (%)", fontsize=9.2, color=INK)
+    ax.set_title("(b) How much of the Archive trim can be learned?",
+                 loc="left", fontsize=11.3, fontweight="bold", color=INK, pad=10)
+    ax.legend(fontsize=7.4, frameon=False, loc="upper right")
+    ax.grid(axis="y", color=GRID)
+    ax.grid(axis="x", visible=False)
+
+    n_seeds = len(agg["config"]["seeds"])
+    fig.suptitle(f"Step 16 — The Learned Open Book (v2.3): distilling the Archive's residual trim "
+                 f"into 656k weights  ({n_seeds} seeds, mean ± std)",
+                 x=0.012, ha="left", fontsize=14.2, fontweight="bold", color=INK, y=0.99)
+    fig.tight_layout(rect=(0, 0, 1, 0.945))
+    fig.savefig(out_dir / "fig_learnedbook.png", dpi=160, facecolor=PAPER)
+    plt.close(fig)
+
+
 def make_all(out_dir: Path, periods, naive_hist, atelier_hist, recovery, triptych, summary):
     out_dir.mkdir(parents=True, exist_ok=True)
     fig_forgetting(out_dir, periods, naive_hist, atelier_hist)

@@ -1518,12 +1518,56 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 19 · END IN MIND                                                         -->
+<!-- 19 · STEP 16 — THE LEARNED OPEN BOOK                                     -->
+<!-- ===================================================================== -->
+<section id="step16">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">19 · Step 16 — The Learned Open Book (v2.3)</div>
+      <h2>Can the Archive's residual trim be distilled into 656k weights?</h2>
+      <p class="sub">Step 9 showed the 98.2 MB raw Archive trims held-out cue completion by 1–5% as a residual; Step 12 showed 0.14–0.59 MB of prototype latents cannot replace that raw-plate memory at test time. Step 16 asks whether the trim can be <b>learned</b> from the Archive and distilled into a small parametric corrector that needs <b>no Archive</b> at test time. Per seed: train the usual studio + CompletionHand64; split the 7,993 archive plates into memory M (80%, 6,394) and queries Q (20%, 1,599; 90/10 train/val); compute Step-9 nearest-16 residual targets for Q using only M (no self-leakage); train a <code>ResidualCorrector</code> MLP <code>[z_cue, z_mlp]</code> → residual (512→512→512→256, <b>656,640 params</b>, zero-init last layer). Test on held-out PACS plates with no Archive. <code>python -m atelier.learnedbook</code> · 5 seeds, ~2 min.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_learnedbook.png" alt="Step 16: the Learned Open Book — distilling the Archive's residual trim into 656k weights" loading="lazy">
+      <figcaption><b>The Learned Open Book.</b> Left: held-out completion MSE (old domains, log scale) for the closed-book CompletionHand64, the same MLP plus the 656k-param learned corrector (no Archive at test time), and the Step-9 Archive open book (98.2 MB). Right: MSE change vs closed-book MLP — the corrector captures 54% (hole 32×32) and 61% (lower half) of the Archive's trim; the 16×16 hole is mostly noise.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>Step 16 · held-out old-domain completion MSE · 5 seeds (mean ± std)</caption>
+        <thead>
+          <tr><th>Cue (64×64)</th><th class="num">Closed MLP</th><th class="num">+ learned corrector (no Archive)</th><th class="num">+ Archive open book (98.2 MB)</th><th class="num">Archive trim captured</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">hole 16×16</td><td class="num">0.01527 ± 0.00008</td><td class="num">0.01522 ± 0.00013 (+0.37% ± 0.46%)</td><td class="num">0.01513 ± 0.00010 (+0.95% ± 0.22%)</td><td class="num">32% ± 40%</td></tr>
+          <tr><td class="name">hole 32×32</td><td class="num">0.02291 ± 0.00070</td><td class="num good">0.02223 ± 0.00016 (+2.90% ± 2.67%)</td><td class="num">0.02183 ± 0.00017 (+4.68% ± 2.57%)</td><td class="num good">54% ± 20%</td></tr>
+          <tr><td class="name">lower half</td><td class="num">0.03570 ± 0.00045</td><td class="num good">0.03455 ± 0.00006 (+3.20% ± 1.20%)</td><td class="num">0.03389 ± 0.00008 (+5.06% ± 1.12%)</td><td class="num good">61% ± 12%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>The Archive’s trim is mostly learnable.</b> With no Archive at test time, the 656,640-param corrector captures <b>54%</b> of the Archive trim on the 32×32 hole and <b>61%</b> on the lower half; on the lower half it improves every seed (+1.5% to +4.8%, mean +3.20% ± 1.20%).</li>
+      <li><b>Small holes are mostly noise.</b> On the 16×16 hole the total trim is only ~0.95%, and the corrector captures 32% ± 40% (+0.37% ± 0.46%), with one seed slightly negative — too little signal to learn.</li>
+      <li><b>The Archive still wins in absolute terms, by a little.</b> Lower half: learned 0.03455 vs Archive 0.03389; hole 32×32: 0.02223 vs 0.02183. Raw plates remain the best teacher; the student recovers most of the gap from 2.6 MB of float32 weights (~1.3 MB float16).</li>
+      <li><b>This closes Step 12’s thread.</b> Prototype latents could not reproduce the trim; a learned function of <code>[z_cue, z_mlp]</code> trained on held-out archive splits does — the trim is not raw-plate lookup magic, it is a generalisable correction.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-16 verdict</h3>
+      <p><b style="color:#a5efbb">The open-book trim is learnable.</b> A 656,640-param corrector captures 54% (hole 32×32) and 61% (lower half) of the 98.2 MB Archive’s residual trim with no Archive at test time; the 16×16 hole is too small (32% ± 40%). The Archive still edges it in absolute MSE (0.02183 vs 0.02223; 0.03389 vs 0.03455) but the gap is now small and weights-only.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 20 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">19 · The end in mind</div>
+      <div class="kicker">20 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -1537,7 +1581,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v2.2 — shipped and runnable</div>
+            <div class="tag">In v0–v2.3 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -1557,7 +1601,8 @@
               <li>Step 12: the compressed open book — 0.14–0.59 MB of prototype pairs cannot replace the 98.2 MB Archive at test time: cue completion stays at 0.0155 / 0.0230 / 0.0357 (vs 0.0151 / 0.0218 / 0.0339 for the Archive); intact-plate residuals trim a forgotten Hand by up to 31% of the gap but never restore it</li>
               <li>Step 13: the Long Life — 1,000 continuous steps / 128,000 plates (~16 passes); 0.0110 raw-Archive Period Eye, 0.0112 with a 1.02 MB hot pool over a 47.60 MB lossless zlib cold Archive (2.06× smaller than 98.22 MB, SHA-256 chain verified)</li>
               <li>Step 14: the Full Plate at 256×256 RGB — intact MSE 0.0049 (vs 0.0081 at 128), naive forgetting 1.72×, archive 0.0049, completion 0.0091 / 0.0204 / 0.0383 on unseen plates</li>
-              <li>Step 15: Draw from a Fragment — live browser demo runs the whole studio client-side (1,992,747 params, 3.99 MB float16, ~1.9 s per drawing, no server); local Python page adds live Archive open book (seed 0: 0.0153 → 0.0152 / 0.0229 → 0.0218 / 0.0358 → 0.0340)</li>
+              <li>Step 15: Draw from a Fragment — live browser demo runs the whole studio client-side (1,992,747 params, 3.99 MB float16, ~1.9 s per drawing, no server) with a custom colour picker; local Python page adds live Archive open book (seed 0: 0.0153 → 0.0152 / 0.0229 → 0.0218 / 0.0358 → 0.0340)</li>
+              <li>Step 16: the Learned Open Book — a 656,640-param corrector captures 54% (hole 32×32) and 61% (lower half) of the 98.2 MB Archive’s residual trim with no Archive at test time (0.02223 vs 0.02183; 0.03455 vs 0.03389)</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -1565,10 +1610,10 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>A compressed cued open book that actually works: per-cue residuals at archive-free budgets, or a tiny learned inpainter trained on the 98 MB Archive and then shipped alone</li>
+              <li>The learned corrector in the demo: fold Step 16’s 656k-param corrector (fp16 ~1.3 MB) into the browser/local demos for a weights-only open book on any fragment; try smaller hidden sizes</li>
               <li>Hours-long lives: 10× longer streams, tiered compression at scale, and a Period Eye cheaper than a full Archive scan</li>
               <li>A culture beyond PACS: non-PACS art corpora, video / 3D scenes, real-time sketch or handwriting streams</li>
-              <li>A camera demo: point a live webcam at a room, occlude the frame and complete it in real time (WebGPU / WASM), with the Archive trimming live</li>
+              <li>A camera demo: point a live webcam at a room, occlude the frame and complete it in real time (WebGPU / WASM), with the learned corrector trimming live</li>
             </ul>
           </div>
         </div>
@@ -1585,7 +1630,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v2.2 — the Long Life, the Full Plate &amp; Draw from a Fragment &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a> (MIT + No Claude) © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v2.3 — the Learned Open Book &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/LICENSE" target="_blank" rel="noopener">MITNC-1.0</a> (MIT + No Claude) © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="./demo.html">live demo</a> &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>

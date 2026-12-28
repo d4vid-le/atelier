@@ -35,6 +35,7 @@ atelier-compressed = "atelier.compressed:main"
 atelier-longlife = "atelier.longlife:main"
 atelier-fullplate = "atelier.fullplate:main"
 atelier-demo = "atelier.demo:main"
+atelier-learnedbook = "atelier.learnedbook:main"
 
 [build-system]
 requires = ["setuptools>=68"]

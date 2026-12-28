@@ -688,5 +688,27 @@ class DemoTests(unittest.TestCase):
                 self.assertGreater(ob["mse_open_book"], 0.0)
 
 
+class LearnedBookTests(unittest.TestCase):
+    def test_corrector_zero_init_and_params(self):
+        from atelier.learnedbook import ResidualCorrector
+        m = ResidualCorrector()
+        x = torch.randn(4, 512)
+        y = m(x)
+        self.assertEqual(tuple(y.shape), (4, 256))
+        self.assertEqual(float(y.abs().max()), 0.0)   # zero-init last layer
+        self.assertEqual(sum(p.numel() for p in m.parameters()), 656640)
+
+    def test_knn_residual_recovers_exact_memory_delta(self):
+        from atelier.learnedbook import knn_residual
+        torch.manual_seed(0)
+        mem = torch.rand(6, 3, 64, 64)
+        delta = torch.randn(6, 256).numpy().astype(np.float32)
+        query = mem[:2].clone()
+        corr = knn_residual(query, mem, delta, "hole32", torch.device("cpu"), k=3)
+        self.assertEqual(corr.shape, (2, 256))
+        self.assertTrue(np.allclose(corr[0], delta[0], atol=1e-3))
+        self.assertTrue(np.allclose(corr[1], delta[1], atol=1e-3))
+
+
 if __name__ == "__main__":
     unittest.main()

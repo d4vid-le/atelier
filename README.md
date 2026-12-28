@@ -121,10 +121,11 @@ python -m atelier.fullplate    # step 14: the Full Plate — frozen TAESD studio
 python -m atelier.demo --train # step 15: train + export the local demo weights (~50 s)
 python -m atelier.demo --export-web  # step 15: export float16 weights + samples for the static browser demo (~11 s)
 python -m atelier.demo         # step 15: serve "Draw from a Fragment" at http://127.0.0.1:8000
-python -m unittest discover -s tests -v   # 50 tests
+python -m atelier.learnedbook  # step 16: the Learned Open Book — distil the Archive residual into a 656k-param corrector (~2 min, 5 seeds)
+python -m unittest discover -s tests -v   # 53 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean,longstudio,gaze,compressed,longlife,fullplate,demo}/` (each with `report.json`, `summary.csv`, and figures except the demo) and `runs/` (archive, checkpoints). The demo weights ship in `demo/demo_state.npz` (1.43 MB). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real,canvas,cost,big,lean,longstudio,gaze,compressed,longlife,fullplate,demo,learnedbook}/` (each with `report.json`, `summary.csv`, and figures except the demo) and `runs/` (archive, checkpoints). The demo weights ship in `demo/demo_state.npz` (1.43 MB). Runtime data (`data/`, `runs/`, `.venv/`, Hugging Face cache) is git-ignored / external.
 
 ---
 
@@ -806,6 +807,37 @@ Two surfaces wrap the 64×64 frozen-canvas studio into one page — paint a frag
 
 ---
 
+## Step 16 — The Learned Open Book (v2.3): distilling the Archive's residual trim into 656k weights
+
+*Command:* `python -m atelier.learnedbook` (5 seeds, ~2 min) → [`results/learnedbook/`](results/learnedbook/)
+
+Step 9 showed the 98.2 MB raw Archive trims held-out cue completion by 1–5% as a residual; Step 12 showed 0.14–0.59 MB of prototype latents cannot replace that raw-plate memory at test time. Step 16 asks whether the trim can be **learned** from the Archive and distilled into a small parametric corrector that needs **no Archive** at test time.
+
+Per seed (64×64 studio, archive-interleaved stream, 5 seeds): train the usual studio + `CompletionHand64`; split the 7,993 archive plates into memory **M** (80%, 6,394) and queries **Q** (20%, 1,599; 90/10 train/val); for each cue compute the Step-9 nearest-16 residual targets for Q using **only M** (no self-leakage); train a `ResidualCorrector` MLP `[z_cue, z_mlp]` → residual (**512→512→512→256, 656,640 params**, zero-init last layer). Test on the held-out PACS test plates with no Archive: `closed_mlp`, `learned_openbook` (MLP + corrector), and `archive_openbook` (Step-9 residual from all 7,993 raw plates).
+
+<p align="center"><img src="results/learnedbook/fig_learnedbook.png" alt="Step 16: the Learned Open Book — distilling the Archive's residual trim into 656k weights" width="920"></p>
+
+| Cue (64×64) | Closed MLP | **+ learned corrector** (656k, no Archive) | + Archive open book (98.2 MB) | Archive trim captured |
+|---|---:|---:|---:|---:|
+| hole 16×16 | 0.01527 ± 0.00008 | 0.01522 ± 0.00013 (+0.37% ± 0.46%) | 0.01513 ± 0.00010 (+0.95% ± 0.22%) | 32% ± 40% |
+| hole 32×32 | 0.02291 ± 0.00070 | **0.02223 ± 0.00016** (+2.90% ± 2.67%) | 0.02183 ± 0.00017 (+4.68% ± 2.57%) | 54% ± 20% |
+| lower half | 0.03570 ± 0.00045 | **0.03455 ± 0.00006** (+3.20% ± 1.20%) | 0.03389 ± 0.00008 (+5.06% ± 1.12%) | 61% ± 12% |
+
+- **The Archive’s trim is mostly learnable.** With no Archive at test time, the 656,640-param corrector captures **54%** of the Archive trim on the 32×32 hole and **61%** on the lower half; on the lower half it improves every seed (+1.5% to +4.8%, mean +3.20% ± 1.20%).
+- **Small holes are mostly noise.** On the 16×16 hole the total trim is only ~0.95%, and the corrector captures 32% ± 40% (+0.37% ± 0.46%), with one seed slightly negative — there is too little signal to learn.
+- **The Archive still wins in absolute terms, by a little.** Lower half: learned 0.03455 vs Archive 0.03389 (0.00066); hole32: 0.02223 vs 0.02183 (0.00040). The raw Archive remains the stronger teacher; the student recovers most of the gap from 2.6 MB of float32 weights (~1.3 MB float16).
+- **This closes Step 12’s thread.** Prototype latents could not reproduce the trim; a learned function of `[z_cue, z_mlp]` trained on held-out archive splits does — the trim is not raw-plate lookup magic, it is a generalisable correction.
+
+### Step-16 verdict
+
+| Question | Answer |
+|---|---|
+| Can the Archive residual be distilled into weights? | **Yes** — 54% (hole 32×32) and 61% (lower half) of the Archive trim with 656,640 params and no Archive at test time; 16×16 too small/noisy (32% ± 40%). |
+| Does the raw Archive still help? | **Yes, slightly** — 0.02183 vs 0.02223 (hole 32×32) and 0.03389 vs 0.03455 (lower half); raw plates remain the best teacher. |
+| What does it mean? | The open-book trim is a learnable correction, not a lookup table: a weights-only learned open book works on unseen PACS plates. |
+
+---
+
 ## Repository map
 
 ```
@@ -843,7 +875,8 @@ atelier/
 │   ├── compressed.py          ← step 12: the Compressed Open Book (0.14–0.59 MB prototype memory at test time)
 │   ├── longlife.py            ← step 13: the Long Life (1,000 steps, tiered hot/cold Archive, CompressedArchive)
 │   ├── fullplate.py           ← step 14: the Full Plate (256×256 RGB frozen-canvas studio)
-│   └── demo.py                ← step 15: Draw from a Fragment (local web demo + weights export)
+│   ├── demo.py                ← step 15: Draw from a Fragment (local web demo + browser export)
+│   └── learnedbook.py         ← step 16: the Learned Open Book (distil the Archive residual into a corrector)
 ├── demo/demo_state.npz        ← step 15: shipped demo weights (1.43 MB float16: Eye + Hand + CompletionHand64)
 ├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, canvas, cost, big, lean, longstudio, gaze, compressed, longlife, fullplate, demo)
 ├── results/
@@ -864,7 +897,8 @@ atelier/
 │   ├── compressed/            ← step 12: report.json, summary.csv, fig_compressed.png
 │   ├── longlife/              ← step 13: report.json, summary.csv, fig_longlife.png
 │   ├── fullplate/             ← step 14: report.json, summary.csv, fig_fullplate.png
-│   └── demo/                  ← step 15: report.json, summary.csv
+│   ├── demo/                  ← step 15: report.json, summary.csv
+│   └── learnedbook/           ← step 16: report.json, summary.csv, fig_learnedbook.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT + No Claude (MITNC-1.0)
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -872,10 +906,10 @@ atelier/
 
 ## Roadmap
 
-- **A compressed cued open book that actually works.** Step 12 was negative for prototypes; try per-cue residuals at archive-free budgets, or a tiny learned inpainter trained on the 98 MB Archive and then shipped alone.
+- **The learned corrector in the demo.** Fold Step 16's 656k-param corrector (fp16 ~1.3 MB) into the browser and local demos for a weights-only, Archive-free open book on any fragment; try smaller hidden sizes and cue-conditioned variants.
 - **Hours-long lives.** Ten times longer streams with tiered compression at scale, and a Period Eye cheaper than a full Archive scan.
 - **A culture beyond PACS.** Non-PACS art corpora, video / 3D scenes, and real-time sketch or handwriting streams.
-- **A hosted, camera-ready demo.** Run the 1.43 MB demo weights entirely in the browser (WASM / WebGPU) on a live webcam feed — `python -m atelier.demo` is local today.
+- **A camera demo.** Point a live webcam at a room, occlude the frame and complete it in real time (WebGPU / WASM), with the learned corrector trimming live.
 
 ## License
 

@@ -342,5 +342,39 @@ class ReadoutTests(unittest.TestCase):
         self.assertTrue(((idx >= 0) & (idx < 50)).all())
 
 
+class PacsTests(unittest.TestCase):
+    def test_cue_masks_at_64(self):
+        from atelier.pacs import CUE_NAMES, cue_mask
+        x = torch.ones(2, 3, 64, 64)
+        for cue in CUE_NAMES:
+            m = cue_mask(x, cue)
+            self.assertEqual(tuple(m.shape), (2, 3, 64, 64))
+            self.assertLess(float(m.sum()), float(x.sum()))
+        half = cue_mask(x, "half")
+        self.assertEqual(float(half[:, :, 32:].sum()), 0.0)
+        hole = cue_mask(x, "hole16")
+        self.assertEqual(float(hole[0, 0].sum()), 64 * 64 - 16 * 16)
+
+    def test_corrupt_plates_64(self):
+        from atelier.pacs import corrupt_plates_64
+        x = torch.ones(24, 3, 64, 64)
+        y = corrupt_plates_64(x, torch.Generator().manual_seed(0))
+        self.assertEqual(tuple(y.shape), (24, 3, 64, 64))
+        for i in range(24):
+            self.assertLess(float(y[i].sum()), float(x[i].sum()))
+            self.assertGreaterEqual(float(y[i].min()), 0.0)
+
+    def test_studio64_shapes_and_param_counts(self):
+        from atelier.models import count_parameters
+        from atelier.pacs import CompletionHand64, Studio64
+        m = Studio64()
+        x = torch.rand(2, 3, 64, 64)
+        self.assertEqual(tuple(m(x).shape), (2, 3, 64, 64))
+        self.assertEqual(count_parameters(m.eye), 1886240)
+        self.assertEqual(count_parameters(m.hand), 1753635)
+        c = CompletionHand64(hidden=64)
+        self.assertEqual(tuple(c(torch.zeros(3, 192)).shape), (3, 192))
+
+
 if __name__ == "__main__":
     unittest.main()

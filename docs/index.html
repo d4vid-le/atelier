@@ -897,12 +897,73 @@
 </section>
 
 <!-- ===================================================================== -->
-<!-- 08 · END IN MIND                                                         -->
+<!-- 08 · STEP 5 — THE REAL STUDIO (PACS 64x64)                               -->
+<!-- ===================================================================== -->
+<section id="step5">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">08 · Step 5 — the Real Studio (v1.2)</div>
+      <h2>Real photographs, real paintings, real sketches.</h2>
+      <p class="sub">Leaves synthetic Fashion-MNIST conventions behind for <b>PACS</b>: real photographs, art paintings, cartoons and sketches — 9,991 RGB images resized to 64×64, 7 classes, 80/20 split. Academy = photo (1,337 plates); rooms = art_painting → cartoon → sketch. Model: <code>Studio64</code>, frozen Eye64 (1.89M) + plastic Renderer64 (1.75M), latent 192. <code>python -m atelier.real</code> · 5 seeds.</p>
+    </div>
+
+    <figure class="fig-wide reveal">
+      <img src="./assets/fig_real.png" alt="Step 5: PACS 64x64 retention across real visual cultures and held-out completion" loading="lazy">
+      <figcaption><b>The Real Studio.</b> Left: closed-book MSE on the old visual cultures (photo, art painting, cartoon) after the stream through sketch. Archive interleaved replay sits 0.0008 from the joint oracle — naive is 3× worse. Right: on held-out plates never in the archive, the completion MLP beats v0 and archive look-up from every 64×64 cue.</figcaption>
+    </figure>
+
+    <div class="table-scroll reveal">
+      <table class="validation-table">
+        <caption>A · Closed-book MSE, old domains (photo, art_painting, cartoon), 64×64 RGB, 5 seeds</caption>
+        <thead>
+          <tr><th>Arm</th><th class="num">old domains</th><th class="num">all 4 domains</th><th>What it is</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">When learned (floor)</td><td class="num">0.0231 ± 0.0034</td><td class="num">0.0200 ± 0.0027</td><td>reference</td></tr>
+          <tr><td class="name">Joint oracle</td><td class="num good">0.0217 ± 0.0032</td><td class="num">0.0191 ± 0.0026</td><td>one Hand, all four cultures at once</td></tr>
+          <tr><td class="name">Archive · all seen (interleaved)</td><td class="num good">0.0225 ± 0.0033</td><td class="num">0.0196 ± 0.0026</td><td>every seen plate, 64+64 mixed batches</td></tr>
+          <tr><td class="name">Reservoir · 2,000 (interleaved)</td><td class="num">0.0231 ± 0.0034</td><td class="num">0.0201 ± 0.0027</td><td>compute-matched baseline</td></tr>
+          <tr><td class="name">Recovery from naive (6 passes)</td><td class="num">0.0238 ± 0.0033</td><td class="num">0.0209 ± 0.0027</td><td>random revisit from the forgotten state</td></tr>
+          <tr><td class="name">Naive sequential</td><td class="num bad">0.0689 ± 0.0188</td><td class="num">0.0543 ± 0.0142</td><td>the control</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-scroll reveal" style="margin-top:16px">
+      <table class="validation-table">
+        <caption>B · Held-out plates (never in the archive) — completion MSE, old domains, 5 seeds</caption>
+        <thead>
+          <tr><th>Cue (64×64)</th><th class="num">render cue (v0)</th><th class="num">completion MLP (v1)</th><th class="num">intact plate</th><th class="num">nearest archived</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="name">centre hole 16×16 · 6% missing</td><td class="num">0.0394 ± 0.0029</td><td class="num good">0.0244 ± 0.0033</td><td class="num">0.0225 ± 0.0033</td><td class="num">0.0476</td></tr>
+          <tr><td class="name">centre hole 32×32 · 25% missing</td><td class="num">0.0947 ± 0.0036</td><td class="num good">0.0290 ± 0.0027</td><td class="num">0.0225 ± 0.0033</td><td class="num">0.0506</td></tr>
+          <tr><td class="name">lower half missing · 50%</td><td class="num">0.1915 ± 0.0038</td><td class="num good">0.0389 ± 0.0020</td><td class="num">0.0225 ± 0.0033</td><td class="num">0.0614</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="clean reveal">
+      <li><b>It holds on real visual cultures.</b> Naive sequential learning forgets across photo → art → cartoon → sketch — <b>2.96× ± 0.54</b> worse on old domains (0.0689 vs 0.0231 when learned). Archive interleaved replay keeps old domains at <b>0.0225 ± 0.0033</b> (102% of the gap avoided, 0.0008 from the joint oracle); reservoir 2,000 matches the floor (0.0231). Recovery from the forgotten state closes <b>98.5% ± 1.1%</b> of the gap (82.9% in pass 1).</li>
+      <li><b>The completion Hand generalises to real unseen images.</b> From a 64×64 cue of a held-out plate, the completion MLP cuts MSE <b>1.6× / 3.3× / 4.9×</b> vs v0 and beats nearest-archive look-up on every cue; for a 16×16 hole it lands at 0.0244 — 0.0019 above intact (0.0225).</li>
+      <li><b>Caveat — the scale is honest but modest.</b> This is a 3.6M-param conv AE at 64×64; reconstructions are soft (intact MSE ≈ 0.022, PSNR ≈ 16.5 dB). The v0→v1 gain is smaller than at 28×28 because intact reconstruction is now the bottleneck; these are claims about relative retention and completion, not photorealistic rendering.</li>
+    </ul>
+
+    <div class="note amber reveal">
+      <h3>Step-5 verdict</h3>
+      <p><b style="color:#a5efbb">Confirmed on real images:</b> archive + interleaved replay survives real visual cultures (0.0225 vs naive 0.0689, 0.0008 above the oracle, 5/5 seeds); recovery closes 98.5% of the gap; the completion Hand generalises to 64×64 unseen plates and beats archive look-up on every cue.</p>
+      <p><b>New bottleneck:</b> rendering capacity. The intact plate’s own reconstruction error (0.0225) now dominates — the next step is a stronger Renderer (pretrained or frozen decoder, VAE or small diffusion canvas) and larger plates, plus retention-per-byte.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== -->
+<!-- 09 · END IN MIND                                                         -->
 <!-- ===================================================================== -->
 <section id="end">
   <div class="wrap">
     <div class="section-head reveal">
-      <div class="kicker">08 · The end in mind</div>
+      <div class="kicker">09 · The end in mind</div>
       <h2>The Long Studio: one continuous life, no resets.</h2>
       <p class="sub">The finished thing is not an algorithm that makes a model remember. It is an exhibition: one machine that has lived, not been trained.</p>
     </div>
@@ -916,7 +977,7 @@
       <div class="reveal">
         <div class="end-grid" style="grid-template-columns:1fr; margin-top:0">
           <div class="end-card">
-            <div class="tag">In v0–v1 — shipped and runnable</div>
+            <div class="tag">In v0–v1.2 — shipped and runnable</div>
             <h3>The prototype</h3>
             <ul>
               <li>Frozen Eye (371k) + plastic Hand/Renderer (345k)</li>
@@ -926,6 +987,7 @@
               <li>Step 2: interleaved archive replay at 95.4% gap avoided; exact open-book recall; 14-room horizon holds; partial cues fail (37% top-1 with 8% missing)</li>
               <li>Step 3: associative Hand completes cues — top-1 97% / 59% / 23% and MSE 0.008 / 0.014 / 0.022, retention unchanged at 0.0062</li>
               <li>Step 4: readout was the wall — masked lookup 100% from any cue; Renderer re-rank 99/90/63%; completion MLP generalises to unseen plates (0.008 / 0.012 / 0.021)</li>
+              <li>Step 5: real visual cultures (PACS 64×64 RGB) — archive 0.0225 vs naive 0.0689 (3× forgetting), recovery 98.5% of the gap, completion MLP 0.024 / 0.029 / 0.039 on unseen plates</li>
               <li>Catalogue figures, report.json, and this 3D page</li>
             </ul>
           </div>
@@ -933,7 +995,7 @@
             <div class="tag">Next — the road to the Long Studio</div>
             <h3>What is still missing</h3>
             <ul>
-              <li>Generalise beyond 28×28: new plates in old styles, drawings &amp; photographs across historical periods, larger plates and a scalable Renderer</li>
+              <li>A stronger Renderer: pretrained / frozen decoder, VAE or small diffusion canvas, 128×128+ plates (intact MSE 0.0225 is now the bottleneck)</li>
               <li>Retention at what cost: archive compression and motif prototypes; when zero-loss is worth the bytes</li>
               <li>Open-book retrieval for held-out plates, side by side with closed-book in the stream</li>
               <li>Active gaze after coverage; the Long Studio on a real camera stream — weeks, not epochs</li>
@@ -953,7 +1015,7 @@
 
 <footer class="site">
   <div class="wrap">
-    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v0.1.0 &nbsp;·&nbsp; MIT © 2026 David Le</div>
+    <div><span class="brand">ATELIER</span> &nbsp;·&nbsp; v1.2 — the Real Studio &nbsp;·&nbsp; MIT © 2026 David Le</div>
     <div>
       <a href="https://github.com/d4vid-le/atelier" target="_blank" rel="noopener">github.com/d4vid-le/atelier</a>
       &nbsp;·&nbsp; <a href="https://github.com/d4vid-le/atelier/blob/main/results/report.json" target="_blank" rel="noopener">report.json</a>

@@ -104,10 +104,11 @@ python -m atelier.protocol     # step 2b: open-book vs closed-book + partial cue
 python -m atelier.horizon      # step 2c: 14-room Long Exhibition + recovery by horizon (~2 min)
 python -m atelier.assoc        # step 3: the Associative Hand on partial cues (~2 min)
 python -m atelier.readout      # step 4: retrieval-aware readout + held-out completion (~2 min)
-python -m unittest discover -s tests -v   # 27 tests
+python -m atelier.real         # step 5: the Real Studio — PACS at 64x64 RGB (~5 min, downloads PACS ~191 MB once)
+python -m unittest discover -s tests -v   # 30 tests
 ```
 
-Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data is git-ignored.
+Outputs land in `results/` (`report.json`, figures, samples), `results/{validation,curator,protocol,horizon,assoc,readout,real}/` (each with `report.json`, `summary.csv`, a figure) and `runs/` (archive, checkpoints). Runtime data (`data/`, `runs/`, `.venv/`) is git-ignored.
 
 ---
 
@@ -352,6 +353,48 @@ Step 3's wall was 23% exact recall from a missing half. Step 4 asks whether that
 
 ---
 
+## Step 5 — the Real Studio (v1.2): real visual cultures at 64×64
+
+*Command:* `python -m atelier.real` (5 seeds, ~5 min; downloads PACS, ~191 MB, once) → [`results/real/`](results/real/)
+
+Leaves synthetic Fashion-MNIST conventions behind for **PACS**: real photographs, art paintings, cartoons and sketches (9,991 RGB images → 64×64; 7 classes; 80/20 stratified split). **Academy** = photo (1,337 plates); **rooms** = art_painting → cartoon → sketch. Model: `Studio64` — frozen `Eye64` (1.89M params) + plastic `Renderer64` (1.75M), latent 192.
+
+<p align="center"><img src="results/real/fig_real.png" alt="Step 5: PACS 64x64 retention across real visual cultures and held-out completion" width="920"></p>
+
+**A · Closed-book MSE, old domains (photo, art_painting, cartoon)**
+
+| Arm | Old domains MSE | All 4 domains MSE | What it is |
+|---|---:|---:|---|
+| When learned (floor) | 0.0231 ± 0.0034 | 0.0200 ± 0.0027 | reference |
+| Joint oracle | **0.0217 ± 0.0032** | 0.0191 ± 0.0026 | one Hand, all four cultures at once |
+| Archive · all seen (interleaved) | **0.0225 ± 0.0033** | 0.0196 ± 0.0026 | every seen plate, 64+64 mixed batches |
+| Reservoir · 2,000 (interleaved) | 0.0231 ± 0.0034 | 0.0201 ± 0.0027 | compute-matched baseline |
+| Recovery from naive (6 Salon passes) | 0.0238 ± 0.0033 | 0.0209 ± 0.0027 | random revisit from the forgotten state |
+| Naive sequential | 0.0689 ± 0.0188 | 0.0543 ± 0.0142 | the control |
+
+**B · Held-out plates (never in the archive) — completion MSE, old domains**
+
+| Cue (64×64) | render cue latent (v0) | **completion MLP (v1)** | intact plate | nearest archived plate |
+|---|---:|---:|---:|---:|
+| centre hole 16×16 (6% missing) | 0.0394 ± 0.0029 | **0.0244 ± 0.0033** | 0.0225 ± 0.0033 | 0.0476 |
+| centre hole 32×32 (25% missing) | 0.0947 ± 0.0036 | **0.0290 ± 0.0027** | 0.0225 ± 0.0033 | 0.0506 |
+| lower half missing (50%) | 0.1915 ± 0.0038 | **0.0389 ± 0.0020** | 0.0225 ± 0.0033 | 0.0614 |
+
+- **It holds on real visual cultures.** Naive sequential learning forgets across photo → art → cartoon → sketch — **2.96× ± 0.54** worse on old domains (0.0689 vs 0.0231 when learned). Archive interleaved replay keeps old domains at **0.0225 ± 0.0033** (102% of the gap avoided, 0.0008 from the joint oracle); reservoir 2,000 matches the floor (0.0231). Recovery from the forgotten state closes **98.5% ± 1.1%** of the gap (82.9% in pass 1).
+- **The completion Hand generalises to real unseen images.** From a 64×64 cue of a held-out plate, the completion MLP cuts MSE **1.6× / 3.3× / 4.9×** vs v0 and beats nearest-archive look-up on every cue; for a 16×16 hole it lands at 0.0244 — 0.0019 above intact (0.0225).
+- **Caveat — the scale is honest but modest.** This is a 3.6M-param conv AE at 64×64; reconstructions are soft (intact MSE ≈ 0.022, PSNR ≈ 16.5 dB). The v0→v1 improvement is smaller than at 28×28 because intact reconstruction is now the bottleneck; the claims are about relative retention and completion, not photorealistic rendering.
+
+### Step-5 verdict
+
+| Question | Answer |
+|---|---|
+| Does archive + interleaved replay survive real visual cultures? | **Yes** — 0.0225 vs naive 0.0689, 0.0008 above the joint oracle, 5/5 seeds. |
+| Does recovery still work? | **Yes** — 98.5% of the gap closed in 6 passes (82.9% in pass 1). |
+| Does the completion Hand generalise to 64×64 real images? | **Yes** — 0.0244 / 0.0290 / 0.0389 vs 0.0394 / 0.0947 / 0.1915 for v0, beating archive look-up. |
+| What is the new bottleneck? | **Rendering capacity** — the intact plate's own reconstruction error (0.0225) now dominates; next: a stronger Renderer and larger plates, plus retention-per-byte. |
+
+---
+
 ## Repository map
 
 ```
@@ -375,8 +418,10 @@ atelier/
 │   ├── protocol.py            ← step 2b: open-book vs closed-book, archived probes + cues
 │   ├── horizon.py             ← step 2c: 14-room Long Exhibition, recovery by horizon
 │   ├── assoc.py               ← step 3: associative Hand (fast weights + completion MLP)
-│   └── readout.py             ← step 4: retrieval-aware readout + held-out completion
-├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, ...)
+│   ├── readout.py             ← step 4: retrieval-aware readout + held-out completion
+│   ├── pacs.py                ← step 5: PACS dataset (64x64 RGB) + Studio64 model + 64px cues
+│   └── real.py                ← step 5: the Real Studio (real visual cultures, 5 seeds)
+├── tests/test_atelier.py      ← unittest suite (archive tamper, fisher, curators, assoc, readout, pacs, ...)
 ├── results/
 │   ├── report.json, fig_*.png, samples/   ← the single run
 │   ├── validation/            ← step 1: report.json, summary.csv, fig_validation.png
@@ -384,7 +429,8 @@ atelier/
 │   ├── protocol/              ← step 2b: report.json, summary.csv, fig_protocol.png
 │   ├── horizon/               ← step 2c: report.json, summary.csv, fig_horizon.png
 │   ├── assoc/                 ← step 3: report.json, summary.csv, fig_assoc.png
-│   └── readout/               ← step 4: report.json, summary.csv, fig_readout.png
+│   ├── readout/               ← step 4: report.json, summary.csv, fig_readout.png
+│   └── real/                  ← step 5: report.json, summary.csv, fig_real.png
 ├── pyproject.toml
 ├── LICENSE                    ← MIT
 └── .gitignore                 ← .venv, data, runs (runtime artifacts)
@@ -392,7 +438,7 @@ atelier/
 
 ## Roadmap
 
-- **Generalise beyond 28×28 (v1.2).** Step 4 showed exact recall of archived plates is a readout problem (100% with masked lookup) and that the completion Hand generalises to held-out plates. Next: new plates in old styles, real visual cultures (drawings, photographs, styles across historical periods), larger plates, and a Renderer that scales.
+- **A stronger Renderer (v1.3).** Step 5 showed the bottleneck is now rendering capacity: intact MSE 0.0225 (PSNR ≈ 16.5 dB) at 64×64 with a 3.6M-param conv AE. Try a pretrained / frozen decoder, a VAE or small diffusion canvas, and 128×128+ plates so completion quality is not capped by the canvas.
 - **Retention at what cost.** Full archive interleaved beats a 2,000-plate reservoir by 0.0004 MSE for 15× the memory (Step 2a). Study archive compression / motif prototypes and when the zero-loss guarantee is worth its bytes.
 - **Open-book at test time, matched.** Step 2b measured retrieval on archived probes; next, retrieval-augmented rendering for held-out plates and open-book vs closed-book side by side in the stream.
 - **Attention after coverage.** Surprise and k-center both lost to random replay; try spatial/feature-cluster coverage and active gaze during the stream — against a random-replay control at matched compute.

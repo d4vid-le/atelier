@@ -12,8 +12,8 @@
 **The live browser demo:** <https://d4vid-le.github.io/atelier/demo.html> — the 64×64 studio runs **100% client-side in pure JavaScript** (3.99 MB float16 weights, no server). Paint a fragment or load a held-out PACS plate, hide a hole or the lower half, and compare the blind Hand, CompletionHand64 and the Archive open-book trim (precomputed on 24 held-out samples; the local page adds the live Archive open book for any fragment).
 
 <p align="center">
-  <a href="docs/index.html"><img src="docs/assets/hero.png" alt="The ATELIER 3D studio: the Eye (EyeCanvas), the Hand (HandAdapter), the Canvas (TAESD decoder), the Connoisseur, the Archive and the Period Eye around a glowing floor" width="900"></a>
-  <br><sub><em>The 3D studio — click a node to read its code name, parameter count and role (the easel animates the v0 Fashion-MNIST showcase; the node cards describe the frozen-canvas studio used in Steps 6–15).</em></sub>
+  <a href="docs/index.html"><img src="docs/assets/hero.png" alt="The Atelier Core v0.2 closed-loop 3D model: the Eye, Hand + zero-default Completion MLP, CompletionBank, Trigger, System 2, Connoisseur, frozen Canvas and Record around a glowing floor" width="900"></a>
+  <br><sub><em>The 3D model now shows <b>Atelier Core v0.2, the closed loop</b> — click any node for code, parameters and Experiment 2 numbers; Run the loop, System 2 deliberates, and Compile-back → reflex replay deliberation and compile-back on a real offcentre56 plate (the easel shows cue → zero default → S2 commit → compiled reflex).</em></sub>
 </p>
 
 ---

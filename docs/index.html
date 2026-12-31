@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATELIER — a room that remembers</title>
-<meta name="description" content="ATELIER: an art-history-first continual learner. The record is the memory; the schema is the learner; seeing is rendering and correcting.">
+<link rel="icon" href="data:,">
+<title>ATELIER CORE — the closed loop</title>
+<meta name="description" content="ATELIER CORE v0.2: a record-first two-process continual learner. System 1 is what has been compiled; System 2 deliberates on the record — and compile-back writes a new reflex.">
 <style>
   :root {
     --bg: #08090c;
@@ -23,6 +24,8 @@
     --violet: #b58cff;
     --coral: #ff6b7a;
     --cream: #f2e7cf;
+    --fuchsia: #e879f9;
+    --gold: #ffd36e;
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -105,6 +108,7 @@
   .btn.active[data-accent="cyan"] { background: var(--cyan); color: #041018; border-color: transparent; box-shadow: 0 0 26px rgba(110, 231, 255, 0.35); }
   .btn.active[data-accent="coral"] { background: var(--coral); color: #16060a; border-color: transparent; box-shadow: 0 0 26px rgba(255, 107, 122, 0.32); }
   .btn.active[data-accent="violet"] { background: var(--violet); color: #0f0722; border-color: transparent; box-shadow: 0 0 26px rgba(181, 140, 255, 0.4); }
+  .btn.active[data-accent="amber"] { background: var(--amber); color: #1c1004; border-color: transparent; box-shadow: 0 0 26px rgba(255, 180, 84, 0.38); }
   .btn.ghost { opacity: 0.72; }
   .btn .lbl-short { display: none; }
   .controls .rule { width: 44px; height: 1px; background: var(--line); margin: 3px 0; }
@@ -363,6 +367,19 @@
     .fig-pair { grid-template-columns: 1fr; }
     .end-grid { grid-template-columns: 1fr; }
   }
+  @media (max-width: 1000px) {
+    .hero-copy { top: 24px; left: 24px; max-width: 430px; }
+    .hero h1 { font-size: clamp(44px, 8vw, 74px); }
+    .lede { font-size: 15px; margin-top: 10px; }
+    .controls { top: 24px; right: 20px; gap: 6px; }
+    .btn { padding: 8px 13px; font-size: 11.5px; }
+    .info-card { left: 24px; bottom: 24px; width: min(330px, calc(100vw - 48px)); padding: 13px 15px 11px; }
+    .info-card .kicker { font-size: 8.5px; letter-spacing: 0.16em; }
+    .info-card h2 { font-size: 16.5px; margin: 5px 0 5px; }
+    .info-card p { font-size: 11.8px; line-height: 1.48; }
+    .info-card code { font-size: 9px; margin-top: 7px; }
+    .node-label { font-size: 8.8px; letter-spacing: 0.1em; padding: 3px 8px 3px 7px; }
+  }
   @media (max-width: 760px) {
     .hero { min-height: 760px; }
     .hero-copy { top: 20px; left: 18px; right: 18px; }
@@ -407,18 +424,18 @@
 <!-- HERO: the 3D studio                                                      -->
 <!-- ===================================================================== -->
 <header class="hero" id="top">
-  <div class="stage"><canvas id="scene" aria-label="Interactive 3D model of the ATELIER architecture"></canvas></div>
+  <div class="stage"><canvas id="scene" aria-label="Interactive 3D model of the Atelier Core v0.2 closed loop"></canvas></div>
 
   <div class="hero-copy">
-    <div class="eyebrow">An architecture for continual learning</div>
+    <div class="eyebrow">Atelier Core v0.2 · the closed loop</div>
     <h1>ATELIER</h1>
-    <p class="lede">The record is the memory.<br>The schema is the learner.<br>Seeing is rendering and correcting.</p>
+    <p class="lede">The record is the memory.<br>System 1 is what has been compiled.<br>System 2 deliberates — then writes a new reflex.</p>
   </div>
 
   <nav class="controls" aria-label="Studio controls">
-    <button class="btn active" id="btn-loop" data-accent="cyan" type="button"><span class="lbl-long">Run the loop</span><span class="lbl-short">The loop</span></button>
-    <button class="btn" id="btn-forget" data-accent="coral" type="button">✕&nbsp;<span class="lbl-long">After five rooms</span><span class="lbl-short">Five rooms</span></button>
-    <button class="btn" id="btn-salon" data-accent="violet" type="button">☾&nbsp;<span class="lbl-long">One night of Salon</span><span class="lbl-short">Salon</span></button>
+    <button class="btn active" id="btn-loop" data-accent="cyan" type="button"><span class="lbl-long">Run the loop</span><span class="lbl-short">Loop</span></button>
+    <button class="btn" id="btn-s2" data-accent="coral" type="button">✦&nbsp;<span class="lbl-long">System 2 deliberates</span><span class="lbl-short">S2</span></button>
+    <button class="btn" id="btn-compile" data-accent="amber" type="button">⚙&nbsp;<span class="lbl-long">Compile-back → reflex</span><span class="lbl-short">Compile</span></button>
     <span class="rule"></span>
     <button class="btn ghost" id="btn-view" type="button">↺&nbsp;<span class="lbl-long">View</span></button>
   </nav>
@@ -426,10 +443,10 @@
   <div class="labels" id="labels"></div>
 
   <div class="info-card" id="info-card" aria-live="polite">
-    <div class="kicker"><b></b><span id="info-kicker">The engine loop · frozen-canvas studio</span></div>
-    <h2 id="info-title">Eye → Hand → frozen TAESD decoder → error → correct</h2>
-    <p id="info-body">What Steps 6–15 actually use on 64×64 PACS plates: EyeCanvas reads a plate; HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space; the drawing is scored against the plate; only the 74k-param Hand is corrected. Click any node for code names, parameter counts and files.</p>
-    <code id="info-code">src/atelier/canvas.py · train_eye_hand · eval_domains</code>
+    <div class="kicker"><b></b><span id="info-kicker">The closed loop · Atelier Core v0.2</span></div>
+    <h2 id="info-title">Trigger → System 2 → compile-back</h2>
+    <p id="info-body">Every plate enters the Record raw. System 1 answers one-shot; an evidence-gap trigger (s = d + α·u &gt; τ) sends only the plates it distrusts to System 2, and every 16 commits compile a 19,044-param expert into the bank — then the trigger falls silent. Click any node; the easel shows a real offcentre56 plate.</p>
+    <code id="info-code">atelier-core/src/atelier_core/closedloop.py · experiments/exp2_loop.py · docs/LOOP.md</code>
   </div>
 
   <div class="hint">drag to orbit · scroll to zoom · click a node</div>
@@ -493,7 +510,7 @@
     <div class="section-head reveal">
       <div class="kicker">02 · The architecture</div>
       <h2>Five parts, one loop, nothing erased.</h2>
-      <p class="sub">Explore the studio above: click any node, run the loop, let the hand forget, then give it one night of Salon. The prototype in this repository implements every part below.</p>
+      <p class="sub">The 3D model above is <b>Atelier Core v0.2</b> — the closed loop built on the five parts below. Click any node, then let System 2 deliberate and compile back a reflex on a real plate. The Studio prototype in this repository implements every part below.</p>
     </div>
 
     <div class="parts">
@@ -1684,12 +1701,23 @@ controls.maxDistance = 30;
 controls.minPolarAngle = Math.PI * 0.15;
 controls.maxPolarAngle = Math.PI * 0.492;
 controls.autoRotate = true;
-controls.autoRotateSpeed = 0.3;
+controls.autoRotateSpeed = 0.16;
 controls.update();
 
+function getHomeTarget() {
+  const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+  if (aspect < 0.82) return new THREE.Vector3(0.2, 2.6, 0.25);
+  // On narrow viewports shift the whole scene a little to the right so it clears
+  // the left-hand info card.
+  const shift = aspect < 1.55 ? Math.min(1.05, (1.55 / aspect - 1) * 3.0) : 0;
+  return new THREE.Vector3(HOME_TGT.x - shift, HOME_TGT.y, HOME_TGT.z);
+}
 function getHomePos() {
   const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-  return aspect < 0.82 ? new THREE.Vector3(0.2, 6.9, 24.0) : HOME_POS.clone();
+  if (aspect < 0.82) return new THREE.Vector3(0.2, 6.9, 24.0);
+  const k = aspect < 1.55 ? Math.min(1.6, Math.pow(1.55 / aspect, 0.82)) : 1.0;
+  const tgt = getHomeTarget();
+  return tgt.clone().add(HOME_POS.clone().sub(HOME_TGT).multiplyScalar(k));
 }
 
 /* lights */
@@ -1790,9 +1818,10 @@ function loadTex(url) {
   return t;
 }
 const easelTextures = {
-  learned: loadTex('./assets/sample_as_learned.png'),
-  forgotten: loadTex('./assets/sample_forgotten.png'),
-  restored: loadTex('./assets/sample_restored.png'),
+  cue: loadTex('./assets/core_cue.png'),
+  zero: loadTex('./assets/core_zero.png'),
+  bank: loadTex('./assets/core_bank.png'),
+  s2: loadTex('./assets/core_s2.png'),
 };
 
 function makeBeam(from, to, color, opacity = 0.06, width = 1.0) {
@@ -1846,6 +1875,8 @@ scene.add(grid);
 /* the nodes                                                               */
 /* ====================================================================== */
 
+let camAnim = null;
+
 /* ---- THE EYE ---------------------------------------------------------- */
 const eyeGrp = new THREE.Group();
 eyeGrp.position.set(-6.5, 2.6, 1.4);
@@ -1875,9 +1906,9 @@ eyeGrp.add(eyePupil);
 addGlow(eyeGrp, 0x6ee7ff, 4.8, 0.5);
 [eyeRing, eyeIris, eyePupil, eyeGlass].forEach(m => addPickable(m, 'eye'));
 
-/* ---- THE HAND / SCHEMA ------------------------------------------------ */
+/* ---- HAND + COMPLETION MLP (the zero default) -------------------------- */
 const handGrp = new THREE.Group();
-handGrp.position.set(-1.7, 2.35, 2.5);
+handGrp.position.set(-2.2, 2.35, 2.2);
 scene.add(handGrp);
 
 const handCore = new THREE.Mesh(
@@ -1913,7 +1944,49 @@ for (let i = 0; i < 4; i++) {
 addGlow(handGrp, 0xffb454, 4.6, 0.44);
 [handCore, handWire].forEach(m => addPickable(m, 'hand'));
 
-/* ---- THE RENDERER (easel) -------------------------------------------- */
+/* ---- COMPLETIONBANK (zero default hub + compiled experts) -------------- */
+const bankGrp = new THREE.Group();
+bankGrp.position.set(-0.9, 1.2, 4.5);
+scene.add(bankGrp);
+
+const bankRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.84, 0.03, 10, 72),
+  new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xb86b12, emissiveIntensity: 0.75, metalness: 0.6, roughness: 0.3 })
+);
+bankRing.rotation.x = Math.PI / 2;
+bankGrp.add(bankRing);
+const bankRing2 = new THREE.Mesh(
+  new THREE.TorusGeometry(0.48, 0.017, 8, 64),
+  new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.45 })
+);
+bankRing2.rotation.x = Math.PI / 2;
+bankGrp.add(bankRing2);
+const bankHub = new THREE.Mesh(
+  new THREE.SphereGeometry(0.17, 20, 20),
+  new THREE.MeshStandardMaterial({ color: 0xfff1cf, emissive: 0xffb454, emissiveIntensity: 1.0, metalness: 0.4, roughness: 0.25 })
+);
+bankGrp.add(bankHub);
+const bankGlow = addGlow(bankGrp, 0xffd36e, 3.2, 0.36);
+const bankExperts = [];
+const bankHalos = [];
+for (let i = 0; i < 3; i++) {
+  const exp = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.2, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffd36e, emissive: 0xff9a2e, emissiveIntensity: 0.9, flatShading: true, metalness: 0.5, roughness: 0.28, transparent: true, opacity: 1.0 })
+  );
+  const halo = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.28, 0),
+    new THREE.MeshBasicMaterial({ color: 0xffe2a8, wireframe: true, transparent: true, opacity: 0.28 })
+  );
+  exp.add(halo);
+  bankGrp.add(exp);
+  bankExperts.push(exp);
+  bankHalos.push(halo);
+  addPickable(exp, 'bank');
+}
+[bankRing, bankRing2, bankHub].forEach(m => addPickable(m, 'bank'));
+
+/* ---- THE CANVAS (easel) ----------------------------------------------- */
 const easelGrp = new THREE.Group();
 easelGrp.position.set(2.75, 0, 3.15);
 easelGrp.rotation.y = -0.32;
@@ -1945,12 +2018,12 @@ for (const [w, h, x, y] of frameBars) {
   bar.position.set(x, y, 0.02);
   easelGrp.add(bar);
 }
-const canvasMat = new THREE.MeshBasicMaterial({ map: easelTextures.learned, toneMapped: false });
+const canvasMat = new THREE.MeshBasicMaterial({ map: easelTextures.bank, toneMapped: false });
 const easelCanvas = new THREE.Mesh(new THREE.PlaneGeometry(FW, FW), canvasMat);
 easelCanvas.position.set(0, CY, 0.035);
 easelGrp.add(easelCanvas);
 
-const easelTintMat = new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const easelTintMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const easelTint = new THREE.Mesh(new THREE.PlaneGeometry(FW, FW), easelTintMat);
 easelTint.position.set(0, CY, 0.045);
 easelGrp.add(easelTint);
@@ -1982,7 +2055,70 @@ for (const col of [0x6ee7ff, 0xffb454]) {
 addGlow(conGrp, 0xff6b7a, 3.3, 0.44);
 [conCore, conRing].forEach(m => addPickable(m, 'connoisseur'));
 
-/* ---- THE ARCHIVE (Mnemosyne) ----------------------------------------- */
+/* ---- SYSTEM 2 (the deliberate loop) ----------------------------------- */
+const s2Grp = new THREE.Group();
+s2Grp.position.set(-4.2, 3.95, 1.2);
+scene.add(s2Grp);
+
+const s2Core = new THREE.Mesh(
+  new THREE.SphereGeometry(0.4, 26, 26),
+  new THREE.MeshStandardMaterial({ color: 0x3a1140, emissive: 0xe879f9, emissiveIntensity: 1.2, metalness: 0.45, roughness: 0.2 })
+);
+s2Grp.add(s2Core);
+const s2Shell = new THREE.Mesh(
+  new THREE.SphereGeometry(0.53, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0xf0c8ff, wireframe: true, transparent: true, opacity: 0.32 })
+);
+s2Grp.add(s2Shell);
+const s2RingA = new THREE.Mesh(
+  new THREE.TorusGeometry(0.86, 0.026, 8, 80),
+  new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xc026d3, emissiveIntensity: 0.9, metalness: 0.5, roughness: 0.3, transparent: true, opacity: 0.85 })
+);
+s2RingA.rotation.set(Math.PI / 2.2, 0.3, 0.2);
+s2Grp.add(s2RingA);
+const s2RingB = new THREE.Mesh(
+  new THREE.TorusGeometry(1.1, 0.02, 8, 80),
+  new THREE.MeshBasicMaterial({ color: 0xf5b8ff, transparent: true, opacity: 0.42 })
+);
+s2RingB.rotation.set(Math.PI / 2.8, -0.5, 0.7);
+s2Grp.add(s2RingB);
+const s2Cands = [];
+for (const col of [0xf2e7cf, 0xb9d7ff, 0xffb454, 0x6ee7ff]) {
+  const c = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.11, 0),
+    new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1, metalness: 0.3, roughness: 0.3 })
+  );
+  s2Grp.add(c);
+  s2Cands.push(c);
+}
+addGlow(s2Grp, 0xe879f9, 4.4, 0.42);
+[s2Core, s2Shell, s2RingA, s2RingB].forEach(m => addPickable(m, 'system2'));
+
+/* ---- THE TRIGGER (uncertainty gate) ----------------------------------- */
+const trigGrp = new THREE.Group();
+trigGrp.position.set(0.1, 2.95, 2.7);
+scene.add(trigGrp);
+
+const trigRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.34, 0.05, 12, 56),
+  new THREE.MeshStandardMaterial({ color: 0xff8a95, emissive: 0xff4458, emissiveIntensity: 0.75, metalness: 0.55, roughness: 0.28 })
+);
+trigGrp.add(trigRing);
+const trigCore = new THREE.Mesh(
+  new THREE.SphereGeometry(0.105, 18, 18),
+  new THREE.MeshStandardMaterial({ color: 0xfff0ef, emissive: 0xff6b7a, emissiveIntensity: 1.0, metalness: 0.3, roughness: 0.25 })
+);
+trigGrp.add(trigCore);
+const trigOrbit = new THREE.Mesh(
+  new THREE.TorusGeometry(0.5, 0.016, 6, 56),
+  new THREE.MeshBasicMaterial({ color: 0xffb3ba, transparent: true, opacity: 0.32 })
+);
+trigOrbit.rotation.x = Math.PI / 2.1;
+trigGrp.add(trigOrbit);
+const trigGlow = addGlow(trigGrp, 0xff6b7a, 2.7, 0.3);
+[trigRing, trigCore, trigOrbit].forEach(m => addPickable(m, 'trigger'));
+
+/* ---- THE RECORD (Mnemosyne) ------------------------------------------- */
 const archGrp = new THREE.Group();
 archGrp.position.set(6.7, 2.75, -1.6);
 archGrp.lookAt(new THREE.Vector3(0.4, 2.7, 1.6));
@@ -2009,7 +2145,6 @@ const A_COLS = 5, A_ROWS = 8, PW = 0.48, PGAP = 0.1, PDX = PW + PGAP, PDY = PW +
 const archivePlates = [];
 for (let r = 0; r < A_ROWS; r++) {
   for (let c = 0; c < A_COLS; c++) {
-    const idx = r * A_COLS + c;
     const mat = new THREE.MeshBasicMaterial({
       map: plateTextures[(r * 5 + c * 7 + r * c * 3) % plateTextures.length],
       transparent: true, opacity: 0.2, toneMapped: false, side: THREE.DoubleSide,
@@ -2019,7 +2154,7 @@ for (let r = 0; r < A_ROWS; r++) {
     p.userData.lit = 0.2;
     archGrp.add(p);
     archivePlates.push(p);
-    addPickable(p, 'archive');
+    addPickable(p, 'record');
   }
 }
 const chainRings = [];
@@ -2035,7 +2170,7 @@ for (let i = 0; i < 13; i++) {
 }
 addGlow(archGrp, 0x8ef0aa, 6.0, 0.28, [0, 0.1, -0.1]);
 
-/* ---- THE PERIOD EYE --------------------------------------------------- */
+/* ---- THE SALON / PERIOD EYE (sleep) ----------------------------------- */
 const periodGrp = new THREE.Group();
 periodGrp.position.set(3.4, 5.45, -1.3);
 periodGrp.lookAt(new THREE.Vector3(6.4, 2.9, -1.6));
@@ -2043,58 +2178,76 @@ scene.add(periodGrp);
 
 const peShell = new THREE.Mesh(
   new THREE.SphereGeometry(0.5, 24, 18),
-  new THREE.MeshBasicMaterial({ color: 0xd9c6ff, wireframe: true, transparent: true, opacity: 0.5 })
+  new THREE.MeshBasicMaterial({ color: 0xd9c6ff, wireframe: true, transparent: true, opacity: 0.42 })
 );
 peShell.scale.set(1.35, 0.72, 0.6);
 periodGrp.add(peShell);
 const peIris = new THREE.Mesh(
   new THREE.SphereGeometry(0.24, 20, 20),
-  new THREE.MeshStandardMaterial({ color: 0x2a1750, emissive: 0xb58cff, emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.2 })
+  new THREE.MeshStandardMaterial({ color: 0x2a1750, emissive: 0xb58cff, emissiveIntensity: 1.3, metalness: 0.4, roughness: 0.2 })
 );
 peIris.position.z = 0.12;
 periodGrp.add(peIris);
 const peRing = new THREE.Mesh(
   new THREE.TorusGeometry(0.8, 0.02, 8, 64),
-  new THREE.MeshBasicMaterial({ color: 0xb58cff, transparent: true, opacity: 0.5 })
+  new THREE.MeshBasicMaterial({ color: 0xb58cff, transparent: true, opacity: 0.42 })
 );
 peRing.rotation.x = Math.PI / 2.3;
 periodGrp.add(peRing);
-addGlow(periodGrp, 0xb58cff, 4.0, 0.5);
-[peShell, peIris, peRing].forEach(m => addPickable(m, 'periodEye'));
+addGlow(periodGrp, 0xb58cff, 4.0, 0.36);
+[peShell, peIris, peRing].forEach(m => addPickable(m, 'salon'));
 
-/* ---- beams (gaze + searchlight) -------------------------------------- */
-const eyeBeam = makeBeam(new THREE.Vector3(-5.9, 2.62, 1.75), new THREE.Vector3(-2.0, 2.38, 2.5), 0x6ee7ff, 0.05, 0.8);
-const peBeam = makeBeam(new THREE.Vector3(3.42, 5.45, -1.3), new THREE.Vector3(6.55, 2.9, -1.5), 0xb58cff, 0.045, 1.05);
+/* ---- beams (gaze + sleep scan) ---------------------------------------- */
+const eyeBeam = makeBeam(new THREE.Vector3(-5.9, 2.62, 1.75), new THREE.Vector3(-2.35, 2.4, 2.25), 0x6ee7ff, 0.05, 0.8);
+const peBeam = makeBeam(new THREE.Vector3(3.42, 5.45, -1.3), new THREE.Vector3(6.55, 2.9, -1.5), 0xb58cff, 0.03, 1.05);
 
 /* ====================================================================== */
 /* paths + beads                                                           */
 /* ====================================================================== */
 const loopPath = makePath([
   new THREE.Vector3(-5.9, 2.75, 1.85),
-  new THREE.Vector3(-3.9, 3.2, 2.5),
-  new THREE.Vector3(-1.7, 2.55, 2.55),
-  new THREE.Vector3(0.35, 2.6, 2.95),
-  new THREE.Vector3(2.3, 2.35, 3.35),
-  new THREE.Vector3(2.3, 3.9, 1.9),
-  new THREE.Vector3(0.9, 5.1, 0.75),
-  new THREE.Vector3(-1.4, 4.75, 1.3),
-  new THREE.Vector3(-4.7, 3.95, 1.35),
+  new THREE.Vector3(-4.1, 3.0, 2.2),
+  new THREE.Vector3(-2.2, 2.52, 2.35),
+  new THREE.Vector3(0.1, 2.6, 3.2),
+  new THREE.Vector3(1.75, 2.2, 3.3),
+  new THREE.Vector3(2.2, 3.35, 2.15),
+  new THREE.Vector3(0.95, 4.85, 0.85),
+  new THREE.Vector3(-1.2, 4.3, 1.5),
+  new THREE.Vector3(-4.9, 3.6, 1.5),
 ], 0x8fe3ff, 0.15, true, 0.017);
 
-const corrPath = makePath([
-  new THREE.Vector3(0.8, 4.8, 0.85),
-  new THREE.Vector3(0.05, 4.4, 1.65),
-  new THREE.Vector3(-0.95, 3.65, 2.3),
-  new THREE.Vector3(-1.65, 2.95, 2.5),
-], 0xffb454, 0.26, false, 0.017);
+const ingestPath = makePath([
+  new THREE.Vector3(-9.6, 1.0, 4.4),
+  new THREE.Vector3(-6.0, 0.7, 3.6),
+  new THREE.Vector3(-2.0, 0.55, 2.2),
+  new THREE.Vector3(2.4, 0.55, 0.6),
+  new THREE.Vector3(5.2, 0.95, -0.2),
+  new THREE.Vector3(6.5, 2.0, -1.05),
+  new THREE.Vector3(6.72, 2.85, -1.42),
+], 0xf2e7cf, 0.14, false, 0.017);
 
-const appendPath = makePath([
-  new THREE.Vector3(2.95, 1.4, 3.2),
-  new THREE.Vector3(4.35, 0.75, 3.35),
-  new THREE.Vector3(5.9, 0.8, 1.9),
-  new THREE.Vector3(6.55, 1.15, 0.25),
-  new THREE.Vector3(6.72, 2.85, -1.45),
-], 0x8ef0aa, 0.2, false, 0.017);
+const divertPath = makePath([
+  new THREE.Vector3(0.1, 3.3, 2.7),
+  new THREE.Vector3(-0.5, 3.75, 2.55),
+  new THREE.Vector3(-1.5, 3.95, 2.3),
+  new THREE.Vector3(-2.7, 4.05, 1.9),
+  new THREE.Vector3(-3.72, 4.05, 1.45),
+], 0xff6b7a, 0.2, false, 0.017);
+
+const commitPath = makePath([
+  new THREE.Vector3(-3.72, 3.8, 1.35),
+  new THREE.Vector3(-2.3, 3.0, 2.1),
+  new THREE.Vector3(-0.6, 2.5, 3.05),
+  new THREE.Vector3(0.9, 2.2, 3.55),
+  new THREE.Vector3(1.82, 2.38, 3.3),
+], 0xe879f9, 0.2, false, 0.017);
+
+const compilePath = makePath([
+  new THREE.Vector3(-3.75, 3.65, 1.5),
+  new THREE.Vector3(-2.9, 2.95, 2.5),
+  new THREE.Vector3(-1.85, 2.05, 3.55),
+  new THREE.Vector3(-1.15, 1.55, 4.35),
+], 0xffb454, 0.2, false, 0.017);
 
 const salonPath = makePath([
   new THREE.Vector3(6.2, 3.2, -1.3),
@@ -2102,8 +2255,8 @@ const salonPath = makePath([
   new THREE.Vector3(3.4, 5.45, -1.3),
   new THREE.Vector3(1.85, 4.85, 0.3),
   new THREE.Vector3(-0.25, 3.65, 2.0),
-  new THREE.Vector3(-1.55, 2.68, 2.5),
-], 0xb58cff, 0.12, false, 0.017);
+  new THREE.Vector3(-1.6, 2.68, 2.35),
+], 0xb58cff, 0.08, false, 0.017);
 
 function makeBeads(curve, count, color, size, shape = 'octa') {
   const beads = [];
@@ -2121,20 +2274,25 @@ function makeBeads(curve, count, color, size, shape = 'octa') {
   return beads;
 }
 const loopBeads = makeBeads(loopPath.curve, 16, 0x9fe9ff, 0.075);
-const corrBeads = makeBeads(corrPath.curve, 5, 0xffc169, 0.07);
-const appendBeads = makeBeads(appendPath.curve, 5, 0xffffff, 0.11, 'plate');
-const salonBeads = makeBeads(salonPath.curve, 9, 0xd2b8ff, 0.07);
+const ingestBeads = makeBeads(ingestPath.curve, 6, 0xffffff, 0.105, 'plate');
+const divertBeads = makeBeads(divertPath.curve, 5, 0xff8f9b, 0.075);
+const commitBeads = makeBeads(commitPath.curve, 4, 0xf2a8ff, 0.075);
+const compileBeads = makeBeads(compilePath.curve, 4, 0xffc978, 0.075);
+const salonBeads = makeBeads(salonPath.curve, 8, 0xd2b8ff, 0.065);
 
 /* ====================================================================== */
 /* labels + info card                                                      */
 /* ====================================================================== */
 const LABELS = [
-  { id: 'eye', text: 'The Eye · EyeCanvas', color: '#6ee7ff', pos: new THREE.Vector3(-6.5, 3.95, 1.4) },
-  { id: 'hand', text: 'The Hand · HandAdapter', color: '#ffb454', pos: new THREE.Vector3(-1.7, 3.75, 2.5) },
-  { id: 'renderer', text: 'The Canvas · TAESD decoder', color: '#f2e7cf', pos: new THREE.Vector3(2.75, 3.72, 3.15) },
-  { id: 'connoisseur', text: 'The Connoisseur · MSE', color: '#ff6b7a', pos: new THREE.Vector3(0.9, 5.95, 0.7) },
-  { id: 'archive', text: 'The Archive · 64×64 RGB', color: '#8ef0aa', pos: new THREE.Vector3(6.4, 0.1, 0.15) },
-  { id: 'periodEye', text: 'The Period Eye · fall', color: '#b58cff', pos: new THREE.Vector3(3.4, 6.52, -1.3) },
+  { id: 'eye', text: 'The Eye · 170k frozen', color: '#6ee7ff', pos: new THREE.Vector3(-6.5, 3.95, 1.4) },
+  { id: 'hand', text: 'Hand + MLP · zero default', color: '#ffb454', pos: new THREE.Vector3(-2.2, 3.15, 2.2) },
+  { id: 'bank', text: 'CompletionBank · 3 experts', color: '#ffd36e', pos: new THREE.Vector3(-0.9, 2.15, 4.5) },
+  { id: 'trigger', text: 'Trigger · s > τ', color: '#ff6b7a', pos: new THREE.Vector3(0.1, 3.65, 2.7) },
+  { id: 'system2', text: 'System 2 · deliberate', color: '#e879f9', pos: new THREE.Vector3(-4.2, 4.9, 1.2) },
+  { id: 'connoisseur', text: 'Connoisseur · guarded', color: '#ff6b7a', pos: new THREE.Vector3(0.9, 5.85, 0.7) },
+  { id: 'renderer', text: 'Canvas · frozen TAESD', color: '#f2e7cf', pos: new THREE.Vector3(2.75, 3.75, 3.15) },
+  { id: 'record', text: 'Record · append-only', color: '#8ef0aa', pos: new THREE.Vector3(6.55, -0.42, 0.1) },
+  { id: 'salon', text: 'Salon · Period Eye', color: '#b58cff', pos: new THREE.Vector3(3.4, 6.45, -1.3) },
 ];
 const labelLayer = document.getElementById('labels');
 const labelEls = {};
@@ -2156,52 +2314,64 @@ const infoCard = document.getElementById('info-card');
 
 const INFO = {
   default: {
-    kicker: 'The engine loop · frozen-canvas studio', color: '#ffb454',
-    title: 'Eye → Hand → frozen TAESD decoder → error → correct',
-    body: 'What Steps 6–15 actually use on 64×64 PACS plates: EyeCanvas reads a plate (170,212 params, frozen after the Academy); HandAdapter maps its 4×8×8 latent into the frozen TAESD decoder’s latent space (74,436 params, the only plastic part); the decoded drawing is scored against the plate; the plate is appended to the Archive; the Hand is corrected by replay. The easel here animates the v0 Fashion-MNIST showcase.',
-    code: 'src/atelier/canvas.py · train_eye_hand · eval_domains',
+    kicker: 'The closed loop · Atelier Core v0.2', color: '#ffd36e',
+    title: 'Trigger → System 2 → compile-back',
+    body: 'Every plate enters the Record raw. System 1 answers one-shot; an evidence-gap trigger (s = d + α·u > τ) sends only the plates it distrusts to System 2, and every 16 commits compile a 19,044-param expert into the bank — then the trigger falls silent. Click any node; the easel shows a real offcentre56 plate.',
+    code: 'atelier-core/src/atelier_core/closedloop.py · experiments/exp2_loop.py · docs/LOOP.md',
   },
   eye: {
     kicker: 'The Eye · EyeCanvas · frozen encoder', color: '#6ee7ff',
     title: 'A 170k conv encoder, taught once, frozen',
-    body: 'EyeCanvas — 170,212 params: Conv 3→32→64→128→4 with GELU, stride 2. A 64×64 RGB plate becomes a 4×8×8 canvas latent (256 numbers). Taught with the Hand in the Academy: 20 epochs on 1,337 PACS photographs, latent distillation from the frozen TAESD encoder. Then frozen forever (requires_grad=False).',
+    body: 'EyeCanvas — 170,212 params: Conv 3→32→64→128→4 with GELU, stride 2. A 64×64 RGB plate becomes a 4×8×8 canvas latent (256 numbers). Taught with the Hand in the Academy (20 epochs on archive photographs, latent distillation from the frozen TAESD encoder), then frozen forever. In the closed loop it reads every incoming masked plate once.',
     code: 'canvas.py · class EyeCanvas · 170,212 params — frozen after Academy',
   },
   hand: {
-    kicker: 'The Hand · HandAdapter · plastic', color: '#ffb454',
-    title: 'A 74k residual adapter — the only thing that learns',
-    body: 'HandAdapter — 74,436 params: 1×1 (4→64), 3×3 (64→64), 3×3 (64→64), 1×1 (64→4), GELU, z + net(z). It translates the Eye’s latent into the frozen TAESD canvas’s latent space; Adam 1e-3, batch 128 (or 64 incoming + 64 replayed). Memory replay never touches the Eye or the canvas. (v0: the Hand was the 345,345-param Renderer.)',
-    code: 'canvas.py · class HandAdapter · 74,436 params — the only plastic weights',
+    kicker: 'The Hand + Completion MLP · zero default', color: '#ffb454',
+    title: 'z_mlp — the reflex you fall back on',
+    body: 'HandAdapter (74,436 params: 1×1–3×3–3×3–1×1 residual adapter) maps the Eye latent into the frozen TAESD latent space. On a masked plate CompletionHand64 (256→512→512→256, 525,568 params; trained on holes ≤36 px, halves and blocks) turns the corrupted cue latent into z_mlp, the zero default (k = 0). On severe or novel geometry it fails: zero-default old-domain test MSE 0.30 on hole56, 0.28 on offcentre56, 0.27 on border12 — versus 0.04–0.06 after the loop.',
+    code: 'canvas.py · HandAdapter 74,436 · CompletionHand64 525,568 · zero default k=0',
   },
-  renderer: {
-    kicker: 'The Canvas · TAESD decoder · frozen renderer', color: '#f2e7cf',
-    title: 'The renderer is a pretrained canvas, not learned here',
-    body: 'TAESD (madebyollin/taesd, AutoencoderTiny: 2,445,063 params). Its encoder (1,222,532 params) gives the teacher latent L = enc(x) for distillation; its decoder (1,222,531 params) is frozen and turns a 4×8×8 latent back into a 64×64 RGB drawing. This easel animates the v0 Fashion-MNIST showcase; in the PACS studio the same role is played by TAESD.decode.',
-    code: 'canvas.py · load_canvas · render_canvas · diffusers AutoencoderTiny',
+  bank: {
+    kicker: 'CompletionBank · compiled reflexes', color: '#ffd36e',
+    title: '0 + 3 experts, 19,044 params each',
+    body: 'CompiledExpert is a zero-initialised residual convnet (12→32→32→32→4 channels, 3×3 kernels) on (e, z_knn, z_mlp) → Δ. Every n_min = 16 System-2 commits it is trained for 400 Adam steps on the buffered commits and spawned into the bank; old experts are protected. In Experiment 2 only three experts were needed for 655 stream plates, and they captured 92.4% of always-S2’s gain on held-out old-domain test plates (0.0454 vs 0.0332 always-S2 and 0.1930 zero default) — including 91.6% on offcentre56, a cue never streamed.',
+    code: 'hand_bank.py · CompiledExpert · CompletionBank · closedloop.py · train_compiled_expert',
+  },
+  trigger: {
+    kicker: 'The trigger · uncertainty gate', color: '#ff6b7a',
+    title: 's = d + α·u > τ — when to deliberate',
+    body: 'd = ‖z_S1 − z_knn‖² is the gap between the routed S1 latent and the top-16 evidence pulled from the Record; u is the observed-pixel MSE of S1’s render. Validation chose α = 0 (evidence gap alone; observed error added no Youden J) and τ ≈ 0.35–0.39 (J = 0.60–0.75 on validation). In the 655-plate stream the trigger sent only 48 plates (7.3%) to System 2. Because a compiled expert’s latent sits close to the evidence, its d falls below τ and the trigger stops firing by itself.',
+    code: 'closedloop.py · ClosedLoopLearner.process_plate · youden_sweep · results/exp2 report.val',
+  },
+  system2: {
+    kicker: 'System 2 · deliberate loop', color: '#e879f9',
+    title: 'Retrieve → imagine → verify → commit',
+    body: 'On a triggered plate S2 pulls the top-16 Record plates by observed-pixel distance (weights 1/(d + ε)), takes their latent mean z_knn, proposes {z_mlp, z_knn, opt_mlp, opt_knn} — two optimised for 25 Adam steps through the frozen TAESD decoder on the visible pixels with an L2 prior (λ = 0.02) — and verifies with visible MSE + γ·‖z − z_knn‖² (γ = 0.03–0.1). The commit z* joins the retrieval memory; 16 commits feed one compile. The guard is essential: with γ = 0, v0.1 selection collapsed to 0.121 / 0.135 on hole48 / hole56 vs 0.031 / 0.039 guarded.',
+    code: 'deliberate.py · ClosedLoopLearner · deliberate_batch · select_candidates',
   },
   connoisseur: {
-    kicker: 'The Connoisseur · error', color: '#ff6b7a',
-    title: 'MSE — in latent space to train, in pixels to judge',
-    body: 'Training loss: MSE(Hand(Eye(x)), L) — latent distillation against the frozen TAESD encoder, never a label. Closed-book evaluation: decode Hand(Eye(x)) through the frozen TAESD decoder and take mean squared pixel error against the plate. On a partial cue, CompletionHand64 (256→512→512→256, 525,568 params) completes the missing part.',
-    code: 'canvas.py · train_eye_hand · eval_domains · pacs.py · CompletionHand64',
+    kicker: 'The Connoisseur · guarded score', color: '#ff6b7a',
+    title: 'visible fit + γ · distance to evidence',
+    body: 'score = observed-pixel MSE + γ·‖z − z_knn‖². It verifies every S2 candidate and also routes System 1: route_k = visible_MSE(z_k) + γ·d_k, with a confidence gate that keeps the zero default whenever the default’s own latent is evidence-consistent (s0 ≤ τ). On validation γ = 0.03–0.1 beat γ = 0.003 by ~2×; without the guard the optimiser fits the visible rim and hallucinates the hole. The same MSE scores renders against plates.',
+    code: 'deliberate.py · portfolio_scores · select_candidates · closedloop.py · s1_batch',
   },
-  archive: {
-    kicker: 'The Archive · Mnemosyne', color: '#8ef0aa',
-    title: 'Raw 64×64 RGB. Append-only. SHA-256 hash-chained.',
-    body: 'Every seen plate is stored as raw uint8 — 12,288 bytes each. The four PACS cultures hold 7,993 train plates = 98.2 MB (Steps 6–9); the Long Studio (Step 10) appended 7,647 unique plates = 94.0 MB over 200 continuous steps. Each ledger record’s SHA-256 includes the previous hash; verify() recomputes the chain (tamper test catches one changed byte).',
-    code: 'archive.py · Archive(plate_bytes=12288) · ledger.jsonl + plates.bin',
+  renderer: {
+    kicker: 'The Canvas · frozen TAESD decoder', color: '#f2e7cf',
+    title: 'A frozen renderer and a differentiable workspace',
+    body: 'TAESD (madebyollin/taesd, AutoencoderTiny; 1,222,531-param decoder, 1,222,532-param teacher encoder) maps 4×8×8 latents ↔ 64×64 RGB. The decoder is frozen but differentiable through z, so System 2 can optimise a latent against visible pixels and the Connoisseur can render every candidate. The easel now shows a real Experiment 2 plate — offcentre56, cartoon elephant: cue → zero default → S2 commit → closed-loop bank.',
+    code: 'canvas.py · load_canvas · decode_latents · render_canvas · assets/core_*.png',
   },
-  periodEye: {
-    kicker: 'The Period Eye · attention', color: '#b58cff',
-    title: 'Plates that have fallen furthest',
-    body: 'Scores fall = error now − error when learned. In the Long Studio (Step 10) it scanned the whole Archive every 5 steps and queued the worst quarter for replay: 0.0118 vs 0.0117 for a 500-pair reservoir — parity, not a win. Earlier recovery nights also tied or lost to uniform random revisit: coverage matters more than surprise.',
-    code: 'longstudio.py · Period Eye scan · salon.py · select_period_eye',
+  record: {
+    kicker: 'The Record · Mnemosyne', color: '#8ef0aa',
+    title: 'Append-only. SHA-256 chained. zlib raw plates.',
+    body: 'Every plate seen is appended raw uint8 (12,288 bytes) to a SHA-256 chain over prev | plate | meta. Experiment 2: 6,796 archive plates + 655 stream plates = 7,451; 91.6 MB raw → 43.5 MB zlib (2.11×, 16 blocks); the head is identical across all three seeds (bf89f2f9…). verify() re-reads and re-hashes every block from disk — a one-byte tamper fails it. The Record is the retrieval corpus for S1 and S2.',
+    code: 'record.py · Record.append_batch · verify() · results/exp2 report.record',
   },
   salon: {
-    kicker: 'The Salon · replay / re-study', color: '#b58cff',
-    title: 'Memory cheap enough to keep',
-    body: 'In the frozen-canvas studio a Salon is interleaved replay while learning: 64 incoming + 64 replayed plates per step, or 6 recovery passes from a forgotten Hand. K = 320 mixup prototypes (0.59 MB on average) match a 1.02 MB / 500-pair reservoir — 74% of the gap avoided; K = 80 k-center coverage + mixup gets 51% from ~0.16 MB.',
-    code: 'lean.py · mixup_fn · gaze.py · k-center selectors · cost.py',
+    kicker: 'The Salon · Period Eye · sleep', color: '#b58cff',
+    title: 'Consolidation is not System 2',
+    body: 'The Period Eye samples replay that mixes a uniform reservoir, k-center coverage and top-error quotas. The Salon is the sleep phase: it audits the Record’s hash chain and refreshes a 256-point coreset — it does not deliberate. In the closed loop, learning happens online through the trigger and compile-back; Salon stays offline maintenance (recompiling experts offline is v0.3 roadmap).',
+    code: 'salon.py · salon_audit · period_eye.py · PeriodEye',
   },
 };
 
@@ -2222,23 +2392,17 @@ function showNode(id) {
 
 const MODE_INFO = {
   loop: INFO.default,
-  forgotten: {
-    kicker: 'Act II · closed-book · v0 showcase', color: '#ff6b7a',
-    title: 'After five rooms — the hand has drifted',
-    body: 'v0 Fashion-MNIST demo (the easel images): one shared 345k Renderer, no archive; each new room overwrites the last. Error on old rooms 0–4 rises from 0.0050 when learned to 0.0297 — 5.9× worse. In the frozen-canvas studio (Steps 6–15) the same drift is gentler: naive 0.0158 vs 0.0124–0.0125 floor.',
-    code: 'results/report.json · naive_final_mean_old',
+  deliberate: {
+    kicker: 'Act II · System 2 deliberates', color: '#ff6b7a',
+    title: 'When the reflex is uncertain, think on the record',
+    body: 'The plate is offcentre56 — a 56×56 off-centre hole never seen in S1’s corruption training; zero-default S1 leaves a dark block (MSE 0.2775). The trigger fires because S1’s latent is far from the retrieved evidence (d = 1.5 on hole56, 0.6–1.0 on the novel cues). System 2 proposes, optimises two candidates through the frozen Canvas, the Connoisseur guards against visible-fit hallucination, and the commit lands on the easel.',
+    code: 'closedloop.py · deliberate_batch · select_candidates · results/exp2',
   },
-  salon: {
-    kicker: 'Act III · the Salon · v0 showcase', color: '#b58cff',
-    title: 'One night of Salon',
-    body: 'v0 showcase: the Period Eye pulls plates that fell furthest from the Archive; the Hand re-studies them. On the easel: the Counter-Mannerism sneaker, closed-book error 0.0502 → 0.0056 after re-study. In the PACS studio the Salon became interleaved replay of archived plates, reservoirs or mixup prototypes.',
-    code: 'results/report.json · recovery',
-  },
-  after: {
-    kicker: 'After the Salon · v0 showcase', color: '#8ef0aa',
-    title: 'The archive remembers for it',
-    body: 'v0 showcase: six Salon passes — 1,800 archived plates each — close 88% of the gap from the fully forgotten state: 0.0297 → 0.0079. In the frozen-canvas studio, 0.59 MB of mixup prototypes replayed during the stream avoid 74% of the gap (Step 9); open-book retrieval is tested in Step 12.',
-    code: 'results/report.json · recovery_period_eye',
+  compile: {
+    kicker: 'Act III · compile-back', color: '#ffb454',
+    title: 'Deliberation ends by writing a reflex',
+    body: 'Every 16 System-2 commits a fresh 19,044-param CompiledExpert is trained on (e, z_mlp, z_knn → z*) and spawned into the CompletionBank. Experiment 2 needed 3 experts for 655 plates; the final one-shot bank reached 0.0454 old-domain MSE (zero 0.1930, always-S2 0.0332) — 92.4% of S2’s gain, and 91.6% on the unseen offcentre56 cue, at ~1.3–1.5 ms per plate vs ~30 ms for always-S2.',
+    code: 'closedloop.py · train_compiled_expert · hand_bank.py · results/exp2',
   },
 };
 
@@ -2246,72 +2410,77 @@ const MODE_INFO = {
 /* state + modes                                                           */
 /* ====================================================================== */
 const state = {
-  mode: 'loop',            // 'loop' | 'forgotten' | 'salon'
-  salonStart: -1,
-  salonRestored: false,
-  canvasKey: 'learned',
-  litCount: 15,
-  litTimer: 0,
+  mode: 'loop',
+  modeStart: 0,
   pulse: 0,
   conPulse: 0,
+  s2Pulse: 0,
+  trigPulse: 0,
+  expertFlash: [0, 0, 0],
+  trigHot: 0,
+  s2Hot: 0,
+  compileHot: 0,
+  flash: 0,
+  deliberateSwitched: false,
+  compileSwitched: false,
+  lastCycle: 0,
+  loopCommitted: false,
+  loopFlashed: false,
   highlight: null,
   highlightUntil: 0,
-  autoRotate: true,
   userMoved: false,
 };
-controls.addEventListener('start', () => { state.userMoved = true; camAnim = null; });
-const bgTarget = { value: 0x080a0f };
 
+/* ====================================================================== */
+/* helpers for modes                                                       */
+/* ====================================================================== */
 const btnLoop = document.getElementById('btn-loop');
-const btnForget = document.getElementById('btn-forget');
-const btnSalon = document.getElementById('btn-salon');
+const btnS2 = document.getElementById('btn-s2');
+const btnCompile = document.getElementById('btn-compile');
 const btnView = document.getElementById('btn-view');
 
 function setActive(btn) {
-  for (const b of [btnLoop, btnForget, btnSalon]) b.classList.toggle('active', b === btn);
+  for (const b of [btnLoop, btnS2, btnCompile]) b.classList.toggle('active', b === btn);
 }
 function setCanvas(key) {
-  state.canvasKey = key;
   canvasMat.map = easelTextures[key];
   canvasMat.needsUpdate = true;
 }
 function setMode(mode) {
   state.mode = mode;
+  state.modeStart = elapsed;
+  state.flash = 0;
+  easelTintMat.opacity = 0;
   if (mode === 'loop') {
     setActive(btnLoop);
-    setCanvas('learned');
+    setCanvas('bank');
     showInfo(INFO.default);
-    state.salonStart = -1;
-  } else if (mode === 'forgotten') {
-    setActive(btnForget);
-    setCanvas('forgotten');
-    state.salonStart = -1;
-    state.pulse = 0.75;
-    state.conPulse = 1.0;
-    easelTintMat.opacity = 0.35;
-    showInfo(MODE_INFO.forgotten);
-  } else if (mode === 'salon') {
-    setActive(btnSalon);
-    setCanvas('forgotten');
-    state.litCount = archivePlates.length;
-    state.salonStart = elapsed;
-    state.salonRestored = false;
-    state.pulse = 0.6;
-    easelTintMat.opacity = 0.22;
-    showInfo(MODE_INFO.salon);
-    // pull the camera gently toward the archive side? keep orbit free.
+    state.pulse = 0.4;
+    state.loopCommitted = false;
+    state.loopFlashed = false;
+  } else if (mode === 'deliberate') {
+    setActive(btnS2);
+    setCanvas('zero');
+    state.deliberateSwitched = false;
+    state.pulse = 0.5;
+    state.conPulse = 0.8;
+    showInfo(MODE_INFO.deliberate);
+  } else if (mode === 'compile') {
+    setActive(btnCompile);
+    setCanvas('s2');
+    state.compileSwitched = false;
+    state.pulse = 0.5;
+    showInfo(MODE_INFO.compile);
   }
 }
 btnLoop.addEventListener('click', () => setMode('loop'));
-btnForget.addEventListener('click', () => setMode('forgotten'));
-btnSalon.addEventListener('click', () => setMode('salon'));
-
-/* camera home animation for the View button */
-let camAnim = null;
+btnS2.addEventListener('click', () => setMode('deliberate'));
+btnCompile.addEventListener('click', () => setMode('compile'));
 btnView.addEventListener('click', () => {
   state.userMoved = false;
-  camAnim = { t: 0, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), toPos: getHomePos() };
+  camAnim = { t: 0, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), toPos: getHomePos(), toTgt: getHomeTarget() };
 });
+controls.addEventListener('start', () => { state.userMoved = true; camAnim = null; });
 
 /* ====================================================================== */
 /* picking                                                                 */
@@ -2327,23 +2496,24 @@ canvas.addEventListener('pointerup', e => {
   ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
   raycaster.setFromCamera(ndc, camera);
   const hits = raycaster.intersectObjects(pickables, false);
-  if (hits.length) {
-    showNode(hits[0].object.userData.node);
-  }
+  if (hits.length) showNode(hits[hits.length - 1].object.userData.node);
 });
-window.addEventListener('keydown', e => {
-  if (e.key === 'Escape') setMode('loop');
-});
+window.addEventListener('keydown', e => { if (e.key === 'Escape') setMode('loop'); });
 
 /* ====================================================================== */
 /* animation                                                               */
 /* ====================================================================== */
 const clock = new THREE.Clock();
 let elapsed = 0;
-let salonEase = 0; // 0..1 salon intensity
-let restoredFlash = 0;
 const tmpV = new THREE.Vector3();
 const tmpColor = new THREE.Color();
+const LOOP_PERIOD = 12.0;
+
+function bell(x, a, b) {
+  if (x <= a || x >= b) return 0;
+  const u = (x - a) / (b - a);
+  return Math.pow(Math.sin(Math.PI * u), 2);
+}
 
 function placeBeads(beads, curve, t, speed, visible = true, scalePulse = 0) {
   const n = beads.length;
@@ -2369,66 +2539,93 @@ function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
   const t = elapsed;
+  const at = t - state.modeStart;
 
-  /* ---- salon sequence ---- */
-  if (state.mode === 'salon' && state.salonStart >= 0) {
-    const st = t - state.salonStart;
-    if (st > 2.5 && !state.salonRestored) {
-      state.salonRestored = true;
-      setCanvas('restored');
-      state.pulse = 1.0;
-      state.conPulse = 0.7;
-      restoredFlash = 1.0;
-      showInfo(MODE_INFO.salon);
-    }
-    if (st > 8.5) {
-      state.mode = 'loop';
-      setActive(btnLoop);
-      showInfo(MODE_INFO.after);
-    }
+  /* ---- timed easel swaps ---- */
+  if (state.mode === 'deliberate' && at > 2.3 && !state.deliberateSwitched) {
+    state.deliberateSwitched = true;
+    setCanvas('s2');
+    easelTintMat.color.set(0xe879f9);
+    state.flash = 1;
+    state.s2Pulse = 1.0;
+    state.pulse = 0.6;
   }
-  const salonOn = state.mode === 'salon';
-  salonEase += ((salonOn ? 1 : 0) - salonEase) * Math.min(1, dt * 3.2);
+  if (state.mode === 'compile' && at > 2.2 && !state.compileSwitched) {
+    state.compileSwitched = true;
+    setCanvas('bank');
+    easelTintMat.color.set(0xffb454);
+    state.flash = 1;
+    state.pulse = 0.7;
+    state.expertFlash[2] = 1.0;
+    state.trigPulse = 0.25;
+  }
+
+  /* ---- loop cycle targets (ambient = one closed-loop pass) ---- */
+  const cyc = state.mode === 'loop' ? (t % LOOP_PERIOD) : 0;
+  if (state.mode === 'loop' && cyc < state.lastCycle) {
+    state.loopCommitted = false;
+    state.loopFlashed = false;
+  }
+  state.lastCycle = cyc;
+  let trigTarget = 0, s2Target = 0.0, compileTarget = 0.0;
+  if (state.mode === 'loop') {
+    trigTarget = bell(cyc, 2.8, 5.8);
+    s2Target = bell(cyc, 3.9, 8.3);
+    compileTarget = bell(cyc, 8.4, 10.8);
+    if (cyc > 6.8 && !state.loopCommitted) {
+      state.loopCommitted = true;
+      state.s2Pulse = 1.0;
+      state.conPulse = 0.5;
+    }
+    if (cyc > 9.6 && !state.loopFlashed) {
+      state.loopFlashed = true;
+      const idx = Math.floor(t / LOOP_PERIOD) % 3;
+      state.expertFlash[idx] = 1.0;
+      state.trigPulse = 0.35;
+      state.pulse = Math.max(state.pulse, 0.4);
+    }
+  } else if (state.mode === 'deliberate') {
+    trigTarget = 1.0;
+    s2Target = 1.0;
+    compileTarget = 0.0;
+  } else if (state.mode === 'compile') {
+    trigTarget = 0.07;
+    s2Target = 0.4;
+    compileTarget = 1.0;
+  }
+  state.trigHot += (trigTarget - state.trigHot) * Math.min(1, dt * 4.2);
+  state.s2Hot += (s2Target - state.s2Hot) * Math.min(1, dt * 4.2);
+  state.compileHot += (compileTarget - state.compileHot) * Math.min(1, dt * 4.2);
+  state.pulse *= Math.exp(-dt * 2.6);
+  state.conPulse *= Math.exp(-dt * 2.8);
+  state.s2Pulse *= Math.exp(-dt * 2.4);
+  state.trigPulse *= Math.exp(-dt * 3.0);
+  state.flash *= Math.exp(-dt * 2.2);
 
   /* ---- beads ---- */
-  const speedBoost = 1 + salonEase * 4.2;
-  placeBeads(loopBeads, loopPath.curve, t, 0.05, true, 0.12);
-  placeBeads(corrBeads, corrPath.curve, t, 0.17, true, 0.1);
-  placeBeads(appendBeads, appendPath.curve, t, 0.055, true, 0);
-  placeBeads(salonBeads, salonPath.curve, t, 0.035 * speedBoost, true, salonOn ? 0.3 : 0.08);
+  placeBeads(loopBeads, loopPath.curve, t, 0.055, true, 0.1);
+  placeBeads(ingestBeads, ingestPath.curve, t, 0.04, true, 0);
+  placeBeads(salonBeads, salonPath.curve, t, 0.028, true, 0.05);
+  placeBeads(divertBeads, divertPath.curve, t, 0.11, state.trigHot > 0.06, 0.12);
+  placeBeads(commitBeads, commitPath.curve, t, 0.1, state.s2Hot > 0.08, 0.1);
+  placeBeads(compileBeads, compilePath.curve, t, 0.12, state.compileHot > 0.06, 0.12);
 
-  /* path brightness */
-  loopPath.mat.opacity = 0.15 + 0.05 * Math.sin(t * 1.3);
-  corrPath.mat.opacity = 0.24 + 0.07 * Math.sin(t * 2.1);
-  appendPath.mat.opacity = 0.19 + 0.04 * Math.sin(t * 1.7);
-  salonPath.mat.opacity = 0.1 + salonEase * 0.42;
+  /* ---- path brightness ---- */
+  loopPath.mat.opacity = 0.13 + 0.04 * Math.sin(t * 1.3) + 0.05 * state.compileHot;
+  ingestPath.mat.opacity = 0.11 + 0.03 * Math.sin(t * 1.5);
+  divertPath.mat.opacity = 0.04 + 0.3 * state.trigHot;
+  commitPath.mat.opacity = 0.03 + 0.28 * state.s2Hot;
+  compilePath.mat.opacity = 0.03 + 0.32 * state.compileHot;
+  salonPath.mat.opacity = 0.06 + 0.025 * Math.sin(t * 0.9);
 
-  /* ---- archive plates ---- */
-  if (state.mode === 'loop' && t > 0.1) {
-    state.litTimer += dt;
-    if (state.litCount < archivePlates.length && state.litTimer > 0.55) {
-      state.litTimer = 0;
-      state.litCount += 1;
-    }
-  }
-  const waveT = salonOn ? (t - state.salonStart) : -1;
+  /* ---- record plates ---- */
   for (let i = 0; i < archivePlates.length; i++) {
     const p = archivePlates[i];
-    let target = i < state.litCount ? 0.92 : 0.16;
-    if (state.mode === 'forgotten') target = i >= archivePlates.length - 6 ? 0.9 : 0.14;
-    if (state.mode === 'salon' || state.mode === 'loop') {
-      if (!(state.mode === 'loop' && i >= state.litCount)) target = 0.92;
-    }
+    const base = 0.78 + 0.07 * Math.sin(t * 1.4 + i * 0.37);
+    let target = base + 0.12 * state.s2Hot + 0.22 * state.compileHot * (0.5 + 0.5 * Math.sin(t * 5.0 - i * 0.35));
     p.userData.lit += (target - p.userData.lit) * Math.min(1, dt * 5.5);
-    let flash = 0;
-    if (waveT >= 0) {
-      const d = waveT - 0.25 - (i / archivePlates.length) * 2.3;
-      flash = Math.exp(-(d * d) / 0.045);
-    }
-    tmpColor.setRGB(1, 1, 1).lerp(new THREE.Color(0xb58cff), Math.min(1, flash * 1.1));
-    p.material.color.copy(tmpColor);
-    p.material.opacity = Math.min(1, p.userData.lit + flash * 0.25);
-    const s = 1 + flash * 0.26;
+    p.material.opacity = Math.min(1, p.userData.lit);
+    const s = 1 + 0.05 * state.compileHot * Math.sin(t * 4.2 - i * 0.3);
     p.scale.set(s, s, 1);
   }
   for (let i = 0; i < chainRings.length; i++) {
@@ -2437,20 +2634,19 @@ function tick() {
     c.material.emissiveIntensity = 0.8 + glow * 0.55;
   }
 
-  /* ---- node animation ---- */
+  /* ---- eye ---- */
   eyeRing.rotation.z += dt * 0.35;
   eyeGlass.rotation.z -= dt * 0.5;
   eyePupil.scale.setScalar(1 + 0.08 * Math.sin(t * 2.2));
 
-  state.pulse *= Math.exp(-dt * 2.6);
-  state.conPulse *= Math.exp(-dt * 2.8);
+  /* ---- hand / zero default ---- */
   const hp = 1 + state.pulse * 0.22 + 0.035 * Math.sin(t * 2.1);
   handGrp.scale.setScalar(hp);
   handCore.rotation.y += dt * 0.28;
   handCore.rotation.x += dt * 0.1;
   handWire.rotation.y -= dt * 0.2;
   handWire.rotation.x += dt * 0.09;
-  handCore.material.emissiveIntensity = 1.0 + state.pulse * 1.8;
+  handCore.material.emissiveIntensity = 1.0 + state.pulse * 1.8 + 0.25 * state.compileHot;
   handRings.forEach((r, i) => { r.rotation.z += dt * (0.22 + i * 0.09) * (i % 2 ? -1 : 1); });
   handCubes.forEach((c, i) => {
     const a = t * 0.9 + i * (Math.PI / 2);
@@ -2458,36 +2654,91 @@ function tick() {
     c.rotation.x += dt * 1.1; c.rotation.y += dt * 0.8;
   });
 
+  /* ---- completion bank (experts orbit the zero-default hub) ---- */
+  const bankDim = state.mode === 'deliberate' ? 0.28 : 1.0;
+  bankHub.rotation.y += dt * 0.6;
+  bankRing.rotation.z += dt * 0.15;
+  bankRing2.rotation.z -= dt * 0.22;
+  let maxFlash = 0;
+  for (let i = 0; i < 3; i++) {
+    const e = bankExperts[i];
+    const a = t * 0.55 + i * ((Math.PI * 2) / 3);
+    const rad = 0.68 + 0.05 * Math.sin(t * 1.7 + i);
+    e.position.set(Math.cos(a) * rad, 0.04 + 0.05 * Math.sin(a * 1.3 + i), Math.sin(a) * rad);
+    e.rotation.y += dt * 1.05;
+    e.rotation.x += dt * 0.5;
+    state.expertFlash[i] *= Math.exp(-dt * 2.0);
+    const f = state.expertFlash[i];
+    maxFlash = Math.max(maxFlash, f);
+    e.material.emissiveIntensity = 0.25 + 0.8 * bankDim + 2.4 * f + 0.25 * state.compileHot;
+    e.material.opacity = 0.45 + 0.55 * bankDim;
+    bankHalos[i].material.opacity = 0.26 * bankDim + 0.35 * f;
+    const es = 1 + 0.35 * f + 0.05 * Math.sin(t * 2.2 + i);
+    e.scale.setScalar(es);
+  }
+  bankHub.material.emissiveIntensity = 0.9 + 0.5 * state.compileHot + 0.6 * Math.sin(t * 2.0) * 0.3 + 0.8 * maxFlash;
+  bankHub.scale.setScalar(1 + 0.12 * state.pulse + 0.2 * maxFlash);
+  bankGlow.material.opacity = 0.28 + 0.22 * state.compileHot + 0.3 * maxFlash;
+
+  /* ---- trigger gate ---- */
+  const th = state.trigHot;
+  trigRing.rotation.z += dt * (0.25 + 0.9 * th);
+  trigOrbit.rotation.z -= dt * (0.3 + 0.8 * th);
+  const tsc = 1 + 0.1 * Math.sin(t * 8.5) * th + state.trigPulse * 0.22 + 0.04 * Math.sin(t * 2.0);
+  trigGrp.scale.setScalar(tsc);
+  trigRing.material.emissiveIntensity = 0.65 + 2.2 * th + state.trigPulse * 1.5;
+  trigRing.material.opacity = 1.0;
+  trigCore.material.emissiveIntensity = 0.85 + 2.4 * th + state.trigPulse * 1.2;
+  trigCore.scale.setScalar(1 + 0.35 * Math.sin(t * 8.0) * th + state.trigPulse * 0.5);
+  trigGlow.material.opacity = 0.24 + 0.48 * th + state.trigPulse * 0.3;
+
+  /* ---- system 2 ---- */
+  const sh = state.s2Hot;
+  s2Core.rotation.y += dt * (0.5 + 1.2 * sh);
+  s2Core.rotation.x += dt * 0.2 * (1 + sh);
+  s2RingA.rotation.z += dt * (0.3 + 1.3 * sh);
+  s2RingB.rotation.z -= dt * (0.25 + 1.0 * sh);
+  s2Shell.rotation.y -= dt * (0.2 + 0.5 * sh);
+  const ssp = 1 + 0.1 * Math.sin(t * 3.0) * (0.4 + sh) + state.s2Pulse * 0.3;
+  s2Core.scale.setScalar(ssp);
+  s2Core.material.emissiveIntensity = 0.7 + 1.7 * sh + state.s2Pulse * 1.6;
+  s2Cands.forEach((c, i) => {
+    const a = t * (0.8 + 2.2 * sh) + i * (Math.PI / 2);
+    const rr = 0.86 + 0.1 * Math.sin(t * 1.3 + i);
+    c.position.set(Math.cos(a) * rr, Math.sin(a * 1.17 + i * 1.3) * 0.5, Math.sin(a) * rr * 0.7);
+    c.rotation.y += dt * 1.4;
+    c.rotation.x += dt * 0.9;
+    c.material.emissiveIntensity = 0.55 + 1.3 * sh;
+    c.scale.setScalar(0.85 + 0.25 * sh);
+  });
+  s2Grp.rotation.z = 0.08 * Math.sin(t * 0.8);
+
+  /* ---- connoisseur ---- */
   conCore.rotation.y -= dt * 0.6;
   conCore.rotation.x += dt * 0.25;
   conRing.rotation.z += dt * 0.35;
   const cPulse = 1 + state.conPulse * 0.35 + 0.05 * Math.sin(t * 3.1);
   conCore.scale.setScalar(cPulse);
-  conCore.material.emissiveIntensity = 1.15 + state.conPulse * 1.6;
+  conCore.material.emissiveIntensity = 1.0 + state.conPulse * 1.6 + 0.6 * th;
   conDots.forEach((d, i) => {
-    const a = t * 1.35 + i * Math.PI;
+    const a = t * (1.35 + 1.2 * sh) + i * Math.PI;
     d.position.set(Math.cos(a) * 0.95, Math.sin(a * 0.8 + i) * 0.34, Math.sin(a) * 0.6);
   });
 
+  /* ---- salon ---- */
   periodGrp.rotation.z = 0.1 * Math.sin(t * 0.7);
   peRing.rotation.z += dt * 0.3;
-  peIris.scale.setScalar(1 + 0.1 * Math.sin(t * 2.6) + salonEase * 0.35);
+  peIris.scale.setScalar(1 + 0.1 * Math.sin(t * 2.6));
+  peIris.material.emissiveIntensity = 1.0 + 0.4 * Math.sin(t * 1.4) + 0.2 * state.s2Hot;
 
-  /* beams */
+  /* ---- beams ---- */
   eyeBeam.material.opacity = 0.045 + 0.02 * Math.sin(t * 1.9);
-  peBeam.material.opacity = 0.04 + salonEase * (0.16 + 0.07 * Math.sin(t * 9.0));
-  peBeam.scale.setScalar(1 + 0.1 * Math.sin(t * 7.0) * salonEase);
+  peBeam.material.opacity = 0.025 + 0.02 * Math.sin(t * 1.1);
 
-  /* easel feedback */
-  easelTintMat.opacity = Math.max(0, easelTintMat.opacity - dt * 0.55);
-  restoredFlash = Math.max(0, restoredFlash - dt * 1.5);
-  easelTintMat.color.setRGB(1, 1, 1).lerp(new THREE.Color(0xff4d4d), 1 - restoredFlash);
-  if (restoredFlash > 0.02) easelTintMat.opacity = Math.max(easelTintMat.opacity, restoredFlash * 0.5 * 0 + restoredFlash * 0.35);
-  const es = 1 + (state.pulse * 0.025) + 0.004 * Math.sin(t * 1.8);
+  /* ---- easel feedback ---- */
+  easelTintMat.opacity = state.flash * 0.55;
+  const es = 1 + state.pulse * 0.025 + 0.004 * Math.sin(t * 1.8);
   easelGrp.scale.setScalar(es);
-
-  /* periodic gentle correction pulse while looping */
-  if (state.mode === 'loop' && Math.sin(t * 2.1) > 0.999) state.pulse = Math.max(state.pulse, 0.35);
 
   /* ---- camera home animation ---- */
   if (camAnim) {
@@ -2495,7 +2746,7 @@ function tick() {
     const k = Math.min(1, camAnim.t / 0.9);
     const e = 1 - Math.pow(1 - k, 3);
     camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
-    controls.target.lerpVectors(camAnim.fromTgt, HOME_TGT, e);
+    controls.target.lerpVectors(camAnim.fromTgt, camAnim.toTgt, e);
     if (k >= 1) camAnim = null;
   }
   controls.update();
@@ -2511,8 +2762,7 @@ function tick() {
     const x = Math.min(W - lw / 2 - 6, Math.max(lw / 2 + 6, (tmpV.x * 0.5 + 0.5) * W));
     const y = Math.min(H - 6, Math.max(lh + 6, (-tmpV.y * 0.5 + 0.5) * H));
     el.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    el.style.borderColor = state.highlight === l.id && elapsed < state.highlightUntil
-      ? l.color : '';
+    el.style.borderColor = state.highlight === l.id && elapsed < state.highlightUntil ? l.color : '';
   }
 
   renderer.render(scene, camera);
@@ -2528,7 +2778,10 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  if (!state.userMoved && !camAnim) camera.position.copy(getHomePos());
+  if (!state.userMoved && !camAnim) {
+    camera.position.copy(getHomePos());
+    controls.target.copy(getHomeTarget());
+  }
   controls.update();
 }
 window.addEventListener('resize', resize);
@@ -2539,12 +2792,20 @@ const io = new IntersectionObserver(entries => {
 }, { threshold: 0.12 });
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
-/* small hook for inspection from the console */
+/* small hook for inspection from the console / tests */
 window.__atelier = {
   project(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera);
     return [Math.round((v.x * 0.5 + 0.5) * canvas.clientWidth), Math.round((-v.y * 0.5 + 0.5) * canvas.clientHeight)];
   },
+  setMode,
+  getMode: () => state.mode,
+  labelPositions() {
+    const out = {};
+    for (const l of LABELS) out[l.id] = this.project(l.pos.x, l.pos.y, l.pos.z);
+    return out;
+  },
+  state,
 };
 
 setMode('loop');

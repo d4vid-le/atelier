@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="docs/index.html"><img src="docs/assets/hero.png" alt="The Atelier Core v0.2 closed-loop 3D model: the Eye, Hand + zero-default Completion MLP, CompletionBank, Trigger, System 2, Connoisseur, frozen Canvas and Record around a glowing floor" width="900"></a>
-  <br><sub><em>The 3D model now shows <b>Atelier Core v0.2, the closed loop</b> — click any node for code, parameters and Experiment 2 numbers; Run the loop, System 2 deliberates, and Compile-back → reflex replay deliberation and compile-back on a real offcentre56 plate (the easel shows cue → zero default → S2 commit → compiled reflex).</em></sub>
+  <br><sub><em>The 3D model now shows <b>Atelier Core v0.2, the closed loop</b> — click any node for code, parameters and Experiment 2 numbers. The strip at the bottom replays the <b>real seed-0 stream trace</b> (655 plates, 48 S2 calls, 3 compiles); the experts light up at stream steps 142 / 275 / 538, and System 2 deliberates and compiles back on a real offcentre56 plate (the easel shows cue → zero default → S2 commit → compiled reflex).</em></sub>
 </p>
 
 ---

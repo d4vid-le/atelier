@@ -161,6 +161,21 @@
     display: inline-block; margin-top: 10px; font-family: var(--mono); font-size: 10.5px;
     color: var(--muted); letter-spacing: 0.02em;
   }
+  .trace-hud {
+    position: absolute; left: 452px; right: 96px; bottom: 40px; z-index: 5;
+    padding: 8px 11px 5px; border-radius: 12px;
+    border: 1px solid var(--line);
+    background: rgba(8, 10, 14, 0.62);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+  .trace-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    margin-bottom: 3px; white-space: nowrap; overflow: hidden;
+  }
+  .trace-title { font-size: 8.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+  #trace-read { font-family: var(--mono); font-size: 9.5px; color: #e2dacb; letter-spacing: 0.01em; }
+  #trace { display: block; width: 100%; height: 54px; }
   .hint {
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
     z-index: 4; pointer-events: none;
@@ -379,6 +394,11 @@
     .info-card p { font-size: 11.8px; line-height: 1.48; }
     .info-card code { font-size: 9px; margin-top: 7px; }
     .node-label { font-size: 8.8px; letter-spacing: 0.1em; padding: 3px 8px 3px 7px; }
+    .trace-hud { left: 366px; right: 16px; bottom: 18px; padding: 6px 8px 4px; }
+    .trace-title { display: none; }
+    #trace-read { font-size: 8.6px; }
+    #trace { height: 48px; }
+    .hint { display: none; }
   }
   @media (max-width: 760px) {
     .hero { min-height: 760px; }
@@ -396,6 +416,11 @@
     .info-card code { margin-top: 7px; font-size: 9.8px; }
     .hint { display: none; }
     .scroll-cue { display: none; }
+    .trace-hud { left: 12px; right: 12px; bottom: 304px; padding: 4px 8px 2px; border-radius: 10px; background: rgba(8, 10, 14, 0.74); }
+    .trace-title { display: none; }
+    .trace-head { margin-bottom: 1px; }
+    #trace-read { font-size: 8.1px; }
+    #trace { height: 36px; }
     .node-label { font-size: 8.5px; letter-spacing: 0.08em; padding: 3px 7px 3px 6px; gap: 5px; }
     .lede { font-size: 14.5px; }
     section { padding: 74px 20px; }
@@ -445,8 +470,16 @@
   <div class="info-card" id="info-card" aria-live="polite">
     <div class="kicker"><b></b><span id="info-kicker">The closed loop · Atelier Core v0.2</span></div>
     <h2 id="info-title">Trigger → System 2 → compile-back</h2>
-    <p id="info-body">Every plate enters the Record raw. System 1 answers one-shot; an evidence-gap trigger (s = d + α·u &gt; τ) sends only the plates it distrusts to System 2, and every 16 commits compile a 19,044-param expert into the bank — then the trigger falls silent. Click any node; the easel shows a real offcentre56 plate.</p>
+    <p id="info-body">Every plate enters the Record raw. System 1 answers one-shot; an evidence-gap trigger (s = d + α·u &gt; τ) sends only the plates it distrusts to System 2, and every 16 commits compile a 19,044-param expert into the bank — then the trigger falls silent. The strip below replays the real seed-0 stream: 655 plates, 48 S2 calls, 3 compiles (E1–E3). Click any node.</p>
     <code id="info-code">atelier-core/src/atelier_core/closedloop.py · experiments/exp2_loop.py · docs/LOOP.md</code>
+  </div>
+
+  <div class="trace-hud" id="trace-hud" aria-label="Real Experiment 2 stream trace, seed 0">
+    <div class="trace-head">
+      <span class="trace-title">Experiment 2 · seed 0 · real stream trace · 655 plates</span>
+      <span id="trace-read">loading trace…</span>
+    </div>
+    <canvas id="trace"></canvas>
   </div>
 
   <div class="hint">drag to orbit · scroll to zoom · click a node</div>
@@ -1668,6 +1701,7 @@
   els.forEach(el => io.observe(el));
 })();
 </script>
+<script src="./assets/exp2_trace.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -2281,6 +2315,162 @@ const compileBeads = makeBeads(compilePath.curve, 4, 0xffc978, 0.075);
 const salonBeads = makeBeads(salonPath.curve, 8, 0xd2b8ff, 0.065);
 
 /* ====================================================================== */
+/* real Experiment 2 stream trace (seed 0) — HUD + data-driven loop       */
+/* ====================================================================== */
+const TRACE = (typeof window !== 'undefined' && window.ATELIER_EXP2_TRACE) ? window.ATELIER_EXP2_TRACE : null;
+const traceHud = document.getElementById('trace-hud');
+const traceCanvas = document.getElementById('trace');
+const traceRead = document.getElementById('trace-read');
+const traceCtx = traceCanvas ? traceCanvas.getContext('2d') : null;
+let traceBase = null, traceBaseW = 0, traceBaseH = 0, traceDpr = 0, lastReadout = '';
+const TRACE_PAD = { l: 6, r: 6, t: 13, b: 5 };
+const TRACE_YMAX = 1.35;
+const CUE_TINT = ['rgba(110,231,255,0.05)', 'rgba(255,180,84,0.055)', 'rgba(232,121,249,0.055)', 'rgba(255,107,122,0.05)', 'rgba(142,240,170,0.05)'];
+const CUE_LABEL = ['hole32', 'hole48', 'hole56', 'offcentre48', 'border12'];
+const trace = TRACE ? {
+  n: TRACE.steps.d.length,
+  tau: TRACE.tau,
+  cues: TRACE.cues,
+  d: TRACE.steps.d,
+  trig: TRACE.steps.trig,
+  nexp: TRACE.steps.nexp,
+  compiles: TRACE.compiles,
+  cueOf: (i) => TRACE.cues[TRACE.steps.cue[i]],
+  cumCalls: (() => {
+    const out = new Array(TRACE.steps.trig.length);
+    let c = 0;
+    for (let i = 0; i < out.length; i++) { c += TRACE.steps.trig[i]; out[i] = c; }
+    return out;
+  })(),
+} : null;
+if (!trace && traceHud) traceHud.style.display = 'none';
+
+function traceX(step, W) { return TRACE_PAD.l + (step / Math.max(1, trace.n - 1)) * (W - TRACE_PAD.l - TRACE_PAD.r); }
+function traceY(d, H) {
+  return TRACE_PAD.t + (1 - Math.sqrt(Math.min(1, Math.max(0, d / TRACE_YMAX)))) * (H - TRACE_PAD.t - TRACE_PAD.b);
+}
+function drawStar(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+function buildTraceBase(W, H, dpr) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  for (let ci = 0; ci < trace.cues.length; ci++) {
+    const cu = trace.cues[ci];
+    const x0 = traceX(cu.start, W) - 3, x1 = traceX(cu.end, W) + 3;
+    ctx.fillStyle = CUE_TINT[ci % CUE_TINT.length];
+    ctx.fillRect(x0, 1, x1 - x0, H - 2);
+    if (ci > 0) {
+      ctx.strokeStyle = 'rgba(236,230,218,0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(traceX(cu.start, W) - 0.5, 1); ctx.lineTo(traceX(cu.start, W) - 0.5, H - 1); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(236,230,218,0.48)';
+    ctx.font = '8px ui-monospace, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(CUE_LABEL[ci] || cu.name, (Math.max(x0, 0) + Math.min(x1, W)) / 2, 9);
+  }
+  const yTau = traceY(trace.tau, H);
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = 'rgba(255,107,122,0.8)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(TRACE_PAD.l, yTau); ctx.lineTo(W - TRACE_PAD.r, yTau); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,140,150,0.92)';
+  ctx.font = '8px ui-monospace, Menlo, monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('τ ' + trace.tau.toFixed(3), W - TRACE_PAD.r - 3, Math.max(11, yTau - 3));
+  ctx.strokeStyle = 'rgba(150,222,255,0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < trace.n; i++) {
+    const x = traceX(i, W), y = traceY(trace.d[i], H);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  for (let i = 0; i < trace.n; i++) {
+    if (trace.trig[i]) {
+      ctx.fillStyle = 'rgba(255,120,130,0.32)';
+      ctx.beginPath(); ctx.arc(traceX(i, W), traceY(trace.d[i], H), 1.2, 0, 6.3); ctx.fill();
+    }
+  }
+  for (const ev of trace.compiles) {
+    const x = traceX(ev.step, W);
+    drawStar(ctx, x, H - 8, 3.3, 'rgba(255,211,110,0.34)');
+    ctx.fillStyle = 'rgba(255,211,110,0.6)';
+    ctx.font = '7.5px ui-monospace, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('E' + ev.expert, x, H - 0.5);
+  }
+  return c;
+}
+function drawTraceHud(curStep) {
+  if (!trace || !traceCtx) return;
+  const cw = traceCanvas.clientWidth, ch = traceCanvas.clientHeight;
+  if (!cw || !ch) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (traceCanvas.width !== Math.round(cw * dpr) || traceCanvas.height !== Math.round(ch * dpr)) {
+    traceCanvas.width = Math.round(cw * dpr);
+    traceCanvas.height = Math.round(ch * dpr);
+    traceBase = null;
+  }
+  if (!traceBase || traceBaseW !== cw || traceBaseH !== ch || traceDpr !== dpr) {
+    traceBase = buildTraceBase(cw, ch, dpr);
+    traceBaseW = cw; traceBaseH = ch; traceDpr = dpr;
+  }
+  const ctx = traceCtx;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.drawImage(traceBase, 0, 0, cw, ch);
+  ctx.strokeStyle = 'rgba(143,227,255,0.95)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  for (let i = 0; i <= curStep; i++) {
+    const x = traceX(i, cw), y = traceY(trace.d[i], ch);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  for (let i = 0; i <= curStep; i++) {
+    if (trace.trig[i]) {
+      ctx.fillStyle = '#ff7d89';
+      ctx.beginPath(); ctx.arc(traceX(i, cw), traceY(trace.d[i], ch), 1.8, 0, 6.3); ctx.fill();
+    }
+  }
+  for (const ev of trace.compiles) {
+    if (ev.step <= curStep) drawStar(ctx, traceX(ev.step, cw), ch - 8, 3.7, '#ffd36e');
+  }
+  const px = traceX(curStep, cw), py = traceY(trace.d[curStep], ch);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(px, 1); ctx.lineTo(px, ch - 1); ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(px, py, 2.3, 0, 6.3); ctx.fill();
+  ctx.strokeStyle = 'rgba(8,9,12,0.9)';
+  ctx.beginPath(); ctx.arc(px, py, 3.5, 0, 6.3); ctx.stroke();
+}
+function traceReadout(curStep) {
+  if (!trace || !traceRead) return;
+  const cu = trace.cueOf(curStep);
+  const d = trace.d[curStep], trig = trace.trig[curStep];
+  const calls = trace.cumCalls[curStep], nexp = trace.nexp[curStep];
+  const txt = `${curStep}/${trace.n - 1} · ${cu.name} · s ${d.toFixed(3)} ${trig ? '>' : '≤'} τ → ${trig ? 'S2' : 'one-shot'} · calls ${calls} · exp ${nexp}`;
+  if (txt !== lastReadout) { lastReadout = txt; traceRead.textContent = txt; }
+}
+if (trace && traceRead) traceRead.textContent = 'experiment 2 trace loaded';
+
+/* ====================================================================== */
 /* labels + info card                                                      */
 /* ====================================================================== */
 const LABELS = [
@@ -2316,7 +2506,7 @@ const INFO = {
   default: {
     kicker: 'The closed loop · Atelier Core v0.2', color: '#ffd36e',
     title: 'Trigger → System 2 → compile-back',
-    body: 'Every plate enters the Record raw. System 1 answers one-shot; an evidence-gap trigger (s = d + α·u > τ) sends only the plates it distrusts to System 2, and every 16 commits compile a 19,044-param expert into the bank — then the trigger falls silent. Click any node; the easel shows a real offcentre56 plate.',
+    body: 'Every plate enters the Record raw. System 1 answers one-shot; an evidence-gap trigger (s = d + α·u > τ) sends only the plates it distrusts to System 2, and every 16 commits compile a 19,044-param expert into the bank — then the trigger falls silent. The strip below replays the real seed-0 stream: 655 plates, 48 S2 calls, 3 compiles (E1–E3). Click any node.',
     code: 'atelier-core/src/atelier_core/closedloop.py · experiments/exp2_loop.py · docs/LOOP.md',
   },
   eye: {
@@ -2334,19 +2524,19 @@ const INFO = {
   bank: {
     kicker: 'CompletionBank · compiled reflexes', color: '#ffd36e',
     title: '0 + 3 experts, 19,044 params each',
-    body: 'CompiledExpert is a zero-initialised residual convnet (12→32→32→32→4 channels, 3×3 kernels) on (e, z_knn, z_mlp) → Δ. Every n_min = 16 System-2 commits it is trained for 400 Adam steps on the buffered commits and spawned into the bank; old experts are protected. In Experiment 2 only three experts were needed for 655 stream plates, and they captured 92.4% of always-S2’s gain on held-out old-domain test plates (0.0454 vs 0.0332 always-S2 and 0.1930 zero default) — including 91.6% on offcentre56, a cue never streamed.',
+    body: 'CompiledExpert is a zero-initialised residual convnet (12→32→32→32→4 channels, 3×3 kernels) on (e, z_knn, z_mlp) → Δ. Every n_min = 16 System-2 commits it is trained for 400 Adam steps on the buffered commits and spawned into the bank; old experts are protected. In Experiment 2 only three experts were needed for 655 stream plates — watch them light at stream steps 142, 275 and 538 in the strip below — and they captured 92.4% of always-S2’s gain (0.0454 vs 0.0332 always-S2, 0.1930 zero default), including 91.6% on the unseen offcentre56 cue.',
     code: 'hand_bank.py · CompiledExpert · CompletionBank · closedloop.py · train_compiled_expert',
   },
   trigger: {
     kicker: 'The trigger · uncertainty gate', color: '#ff6b7a',
     title: 's = d + α·u > τ — when to deliberate',
-    body: 'd = ‖z_S1 − z_knn‖² is the gap between the routed S1 latent and the top-16 evidence pulled from the Record; u is the observed-pixel MSE of S1’s render. Validation chose α = 0 (evidence gap alone; observed error added no Youden J) and τ ≈ 0.35–0.39 (J = 0.60–0.75 on validation). In the 655-plate stream the trigger sent only 48 plates (7.3%) to System 2. Because a compiled expert’s latent sits close to the evidence, its d falls below τ and the trigger stops firing by itself.',
+    body: 'd = ‖z_S1 − z_knn‖² is the gap between the routed S1 latent and the top-16 evidence pulled from the Record; u is the observed-pixel MSE of S1’s render. Validation chose α = 0 (evidence gap alone) and τ = 0.387 (J = 0.60–0.75). The strip below plots the real per-plate s with the τ line: only 48 of 655 plates cross it (coral dots), in bursts at each new cue — and after a compile the line drops far below τ. That is the trigger switching itself off.',
     code: 'closedloop.py · ClosedLoopLearner.process_plate · youden_sweep · results/exp2 report.val',
   },
   system2: {
     kicker: 'System 2 · deliberate loop', color: '#e879f9',
     title: 'Retrieve → imagine → verify → commit',
-    body: 'On a triggered plate S2 pulls the top-16 Record plates by observed-pixel distance (weights 1/(d + ε)), takes their latent mean z_knn, proposes {z_mlp, z_knn, opt_mlp, opt_knn} — two optimised for 25 Adam steps through the frozen TAESD decoder on the visible pixels with an L2 prior (λ = 0.02) — and verifies with visible MSE + γ·‖z − z_knn‖² (γ = 0.03–0.1). The commit z* joins the retrieval memory; 16 commits feed one compile. The guard is essential: with γ = 0, v0.1 selection collapsed to 0.121 / 0.135 on hole48 / hole56 vs 0.031 / 0.039 guarded.',
+    body: 'On a triggered plate S2 pulls the top-16 Record plates by observed-pixel distance (weights 1/(d + ε)), takes their latent mean z_knn, proposes {z_mlp, z_knn, opt_mlp, opt_knn} — two optimised for 25 Adam steps through the frozen TAESD decoder on the visible pixels with an L2 prior (λ = 0.02) — and verifies with visible MSE + γ·‖z − z_knn‖² (γ = 0.03–0.1). The commit z* joins the retrieval memory; 16 commits feed one compile. The coral dots in the strip are its 48 calls; the guard is essential (γ = 0 collapsed v0.1 to 0.121 / 0.135 on hole48 / hole56 vs 0.031 / 0.039).',
     code: 'deliberate.py · ClosedLoopLearner · deliberate_batch · select_candidates',
   },
   connoisseur: {
@@ -2395,13 +2585,13 @@ const MODE_INFO = {
   deliberate: {
     kicker: 'Act II · System 2 deliberates', color: '#ff6b7a',
     title: 'When the reflex is uncertain, think on the record',
-    body: 'The plate is offcentre56 — a 56×56 off-centre hole never seen in S1’s corruption training; zero-default S1 leaves a dark block (MSE 0.2775). The trigger fires because S1’s latent is far from the retrieved evidence (d = 1.5 on hole56, 0.6–1.0 on the novel cues). System 2 proposes, optimises two candidates through the frozen Canvas, the Connoisseur guards against visible-fit hallucination, and the commit lands on the easel.',
+    body: 'The strip below is pinned on stream step 262 — the first hole56 plate to trip the trigger (s = 0.895 > τ 0.387; the 20th S2 call). Zero-default S1 leaves a dark block on the offcentre56 easel plate (MSE 0.2775); System 2 proposes, optimises two candidates through the frozen Canvas, the Connoisseur guards against visible-fit hallucination, and the commit lands on the easel.',
     code: 'closedloop.py · deliberate_batch · select_candidates · results/exp2',
   },
   compile: {
     kicker: 'Act III · compile-back', color: '#ffb454',
     title: 'Deliberation ends by writing a reflex',
-    body: 'Every 16 System-2 commits a fresh 19,044-param CompiledExpert is trained on (e, z_mlp, z_knn → z*) and spawned into the CompletionBank. Experiment 2 needed 3 experts for 655 plates; the final one-shot bank reached 0.0454 old-domain MSE (zero 0.1930, always-S2 0.0332) — 92.4% of S2’s gain, and 91.6% on the unseen offcentre56 cue, at ~1.3–1.5 ms per plate vs ~30 ms for always-S2.',
+    body: 'The strip is pinned on step 276 — the first silent plate after expert E2 compiled at step 275 (s = 0.022 ≤ τ 0.387; 2 experts lit, 32 commits). Every 16 System-2 commits a fresh 19,044-param CompiledExpert is trained on (e, z_mlp, z_knn → z*) and spawned into the bank. Three experts for 655 plates reached 0.0454 old-domain MSE (zero 0.1930, always-S2 0.0332) — 92.4% of S2’s gain, 91.6% on the unseen offcentre56 cue, at ~1.3–1.5 ms per plate vs ~30 ms for always-S2.',
     code: 'closedloop.py · train_compiled_expert · hand_bank.py · results/exp2',
   },
 };
@@ -2420,7 +2610,13 @@ const state = {
   trigHot: 0,
   s2Hot: 0,
   compileHot: 0,
+  compileFlash: 0,
   flash: 0,
+  traceT: 0,
+  traceStep: 0,
+  frozenStep: null,
+  lastTraceStep: -1,
+  expertLit: [0, 0, 0],
   deliberateSwitched: false,
   compileSwitched: false,
   lastCycle: 0,
@@ -2456,12 +2652,17 @@ function setMode(mode) {
     setCanvas('bank');
     showInfo(INFO.default);
     state.pulse = 0.4;
+    state.traceT = 0;
+    state.frozenStep = null;
+    state.lastTraceStep = -1;
+    state.compileFlash = 0;
     state.loopCommitted = false;
     state.loopFlashed = false;
   } else if (mode === 'deliberate') {
     setActive(btnS2);
     setCanvas('zero');
     state.deliberateSwitched = false;
+    state.lastTraceStep = -1;
     state.pulse = 0.5;
     state.conPulse = 0.8;
     showInfo(MODE_INFO.deliberate);
@@ -2469,6 +2670,7 @@ function setMode(mode) {
     setActive(btnCompile);
     setCanvas('s2');
     state.compileSwitched = false;
+    state.lastTraceStep = -1;
     state.pulse = 0.5;
     showInfo(MODE_INFO.compile);
   }
@@ -2541,6 +2743,21 @@ function tick() {
   const t = elapsed;
   const at = t - state.modeStart;
 
+  /* ---- real Experiment 2 trace playhead (seed 0) ---- */
+  let curStep = 0;
+  if (trace) {
+    if (state.mode !== 'loop') state.frozenStep = null;
+    if (state.mode === 'deliberate') curStep = TRACE.act_steps.deliberate;
+    else if (state.mode === 'compile') curStep = TRACE.act_steps.compile;
+    else if (state.frozenStep !== null) curStep = state.frozenStep;
+    else {
+      state.traceT += dt;
+      if (state.traceT >= TRACE.duration_s) state.traceT -= TRACE.duration_s;
+      curStep = Math.min(trace.n - 1, Math.floor((state.traceT / TRACE.duration_s) * trace.n));
+    }
+    state.traceStep = curStep;
+  }
+
   /* ---- timed easel swaps ---- */
   if (state.mode === 'deliberate' && at > 2.3 && !state.deliberateSwitched) {
     state.deliberateSwitched = true;
@@ -2556,42 +2773,58 @@ function tick() {
     easelTintMat.color.set(0xffb454);
     state.flash = 1;
     state.pulse = 0.7;
-    state.expertFlash[2] = 1.0;
+    const kFlash = trace ? Math.max(0, Math.min(2, trace.nexp[curStep] - 1)) : 2;
+    state.expertFlash[kFlash] = 1.0;
+    state.compileFlash = 1.0;
     state.trigPulse = 0.25;
   }
 
-  /* ---- loop cycle targets (ambient = one closed-loop pass) ---- */
-  const cyc = state.mode === 'loop' ? (t % LOOP_PERIOD) : 0;
-  if (state.mode === 'loop' && cyc < state.lastCycle) {
-    state.loopCommitted = false;
-    state.loopFlashed = false;
-  }
-  state.lastCycle = cyc;
+  /* ---- ambient targets: driven by the real Experiment 2 trace when present ---- */
   let trigTarget = 0, s2Target = 0.0, compileTarget = 0.0;
-  if (state.mode === 'loop') {
-    trigTarget = bell(cyc, 2.8, 5.8);
-    s2Target = bell(cyc, 3.9, 8.3);
-    compileTarget = bell(cyc, 8.4, 10.8);
-    if (cyc > 6.8 && !state.loopCommitted) {
-      state.loopCommitted = true;
-      state.s2Pulse = 1.0;
-      state.conPulse = 0.5;
+  if (trace) {
+    const prev = state.lastTraceStep;
+    if (curStep !== prev) {
+      if (trace.trig[curStep]) state.trigPulse = 1.0;
+      if (state.mode === 'loop' && prev !== curStep) {
+        for (const ev of trace.compiles) {
+          if (ev.step === curStep) {
+            state.compileFlash = 1.0;
+            state.expertFlash[Math.max(0, Math.min(2, ev.expert - 1))] = 1.0;
+            state.trigPulse = Math.max(state.trigPulse, 0.5);
+            state.pulse = Math.max(state.pulse, 0.35);
+          }
+        }
+      }
+      if (state.mode === 'deliberate' && prev === -1) { state.s2Pulse = 1.0; state.conPulse = 0.6; }
+      state.lastTraceStep = curStep;
     }
-    if (cyc > 9.6 && !state.loopFlashed) {
-      state.loopFlashed = true;
-      const idx = Math.floor(t / LOOP_PERIOD) % 3;
-      state.expertFlash[idx] = 1.0;
-      state.trigPulse = 0.35;
-      state.pulse = Math.max(state.pulse, 0.4);
+    if (state.mode === 'loop') {
+      let recentTrig = 0, recentAny = 0;
+      for (let k = 0; k <= 3; k++) { const j = curStep - k; if (j >= 0) recentTrig = Math.max(recentTrig, trace.trig[j]); }
+      for (let k = 0; k <= 6; k++) { const j = curStep - k; if (j >= 0) recentAny = Math.max(recentAny, trace.trig[j]); }
+      trigTarget = recentTrig ? 1 : 0;
+      s2Target = recentAny ? 0.82 : 0.0;
+      compileTarget = 0.0;
+    } else if (state.mode === 'deliberate') {
+      trigTarget = 1.0; s2Target = 1.0; compileTarget = 0.0;
+    } else {
+      trigTarget = 0.06; s2Target = 0.38; compileTarget = 1.0;
     }
-  } else if (state.mode === 'deliberate') {
-    trigTarget = 1.0;
-    s2Target = 1.0;
-    compileTarget = 0.0;
-  } else if (state.mode === 'compile') {
-    trigTarget = 0.07;
-    s2Target = 0.4;
-    compileTarget = 1.0;
+  } else {
+    /* fallback stylised cycle if the trace file is absent */
+    const cyc = state.mode === 'loop' ? (t % LOOP_PERIOD) : 0;
+    if (state.mode === 'loop' && cyc < state.lastCycle) { state.loopCommitted = false; state.loopFlashed = false; }
+    state.lastCycle = cyc;
+    if (state.mode === 'loop') {
+      trigTarget = bell(cyc, 2.8, 5.8); s2Target = bell(cyc, 3.9, 8.3); compileTarget = bell(cyc, 8.4, 10.8);
+      if (cyc > 6.8 && !state.loopCommitted) { state.loopCommitted = true; state.s2Pulse = 1.0; state.conPulse = 0.5; }
+      if (cyc > 9.6 && !state.loopFlashed) {
+        state.loopFlashed = true;
+        state.expertFlash[Math.floor(t / LOOP_PERIOD) % 3] = 1.0;
+        state.compileFlash = 1.0; state.trigPulse = 0.35;
+      }
+    } else if (state.mode === 'deliberate') { trigTarget = 1.0; s2Target = 1.0; }
+    else { trigTarget = 0.07; s2Target = 0.4; compileTarget = 1.0; }
   }
   state.trigHot += (trigTarget - state.trigHot) * Math.min(1, dt * 4.2);
   state.s2Hot += (s2Target - state.s2Hot) * Math.min(1, dt * 4.2);
@@ -2601,6 +2834,8 @@ function tick() {
   state.s2Pulse *= Math.exp(-dt * 2.4);
   state.trigPulse *= Math.exp(-dt * 3.0);
   state.flash *= Math.exp(-dt * 2.2);
+  state.compileFlash *= Math.exp(-dt * 1.15);
+  const compileVis = Math.max(state.compileHot, state.compileFlash);
 
   /* ---- beads ---- */
   placeBeads(loopBeads, loopPath.curve, t, 0.055, true, 0.1);
@@ -2608,24 +2843,24 @@ function tick() {
   placeBeads(salonBeads, salonPath.curve, t, 0.028, true, 0.05);
   placeBeads(divertBeads, divertPath.curve, t, 0.11, state.trigHot > 0.06, 0.12);
   placeBeads(commitBeads, commitPath.curve, t, 0.1, state.s2Hot > 0.08, 0.1);
-  placeBeads(compileBeads, compilePath.curve, t, 0.12, state.compileHot > 0.06, 0.12);
+  placeBeads(compileBeads, compilePath.curve, t, 0.12, compileVis > 0.06, 0.12);
 
   /* ---- path brightness ---- */
-  loopPath.mat.opacity = 0.13 + 0.04 * Math.sin(t * 1.3) + 0.05 * state.compileHot;
+  loopPath.mat.opacity = 0.13 + 0.04 * Math.sin(t * 1.3) + 0.05 * compileVis;
   ingestPath.mat.opacity = 0.11 + 0.03 * Math.sin(t * 1.5);
   divertPath.mat.opacity = 0.04 + 0.3 * state.trigHot;
   commitPath.mat.opacity = 0.03 + 0.28 * state.s2Hot;
-  compilePath.mat.opacity = 0.03 + 0.32 * state.compileHot;
+  compilePath.mat.opacity = 0.03 + 0.32 * compileVis;
   salonPath.mat.opacity = 0.06 + 0.025 * Math.sin(t * 0.9);
 
   /* ---- record plates ---- */
   for (let i = 0; i < archivePlates.length; i++) {
     const p = archivePlates[i];
     const base = 0.78 + 0.07 * Math.sin(t * 1.4 + i * 0.37);
-    let target = base + 0.12 * state.s2Hot + 0.22 * state.compileHot * (0.5 + 0.5 * Math.sin(t * 5.0 - i * 0.35));
+    let target = base + 0.12 * state.s2Hot + 0.22 * compileVis * (0.5 + 0.5 * Math.sin(t * 5.0 - i * 0.35));
     p.userData.lit += (target - p.userData.lit) * Math.min(1, dt * 5.5);
     p.material.opacity = Math.min(1, p.userData.lit);
-    const s = 1 + 0.05 * state.compileHot * Math.sin(t * 4.2 - i * 0.3);
+    const s = 1 + 0.05 * compileVis * Math.sin(t * 4.2 - i * 0.3);
     p.scale.set(s, s, 1);
   }
   for (let i = 0; i < chainRings.length; i++) {
@@ -2646,7 +2881,7 @@ function tick() {
   handCore.rotation.x += dt * 0.1;
   handWire.rotation.y -= dt * 0.2;
   handWire.rotation.x += dt * 0.09;
-  handCore.material.emissiveIntensity = 1.0 + state.pulse * 1.8 + 0.25 * state.compileHot;
+  handCore.material.emissiveIntensity = 1.0 + state.pulse * 1.8 + 0.25 * compileVis;
   handRings.forEach((r, i) => { r.rotation.z += dt * (0.22 + i * 0.09) * (i % 2 ? -1 : 1); });
   handCubes.forEach((c, i) => {
     const a = t * 0.9 + i * (Math.PI / 2);
@@ -2654,8 +2889,14 @@ function tick() {
     c.rotation.x += dt * 1.1; c.rotation.y += dt * 0.8;
   });
 
-  /* ---- completion bank (experts orbit the zero-default hub) ---- */
-  const bankDim = state.mode === 'deliberate' ? 0.28 : 1.0;
+  /* ---- completion bank: lit experts follow the real trace (0 → 1 → 2 → 3) ---- */
+  let litTargets = [1, 1, 1];
+  if (trace) {
+    const nx = trace.nexp[curStep];
+    litTargets = [nx >= 1 ? 1 : 0, nx >= 2 ? 1 : 0, nx >= 3 ? 1 : 0];
+  } else if (state.mode === 'deliberate') {
+    litTargets = [0, 0, 0];
+  }
   bankHub.rotation.y += dt * 0.6;
   bankRing.rotation.z += dt * 0.15;
   bankRing2.rotation.z -= dt * 0.22;
@@ -2665,20 +2906,22 @@ function tick() {
     const a = t * 0.55 + i * ((Math.PI * 2) / 3);
     const rad = 0.68 + 0.05 * Math.sin(t * 1.7 + i);
     e.position.set(Math.cos(a) * rad, 0.04 + 0.05 * Math.sin(a * 1.3 + i), Math.sin(a) * rad);
-    e.rotation.y += dt * 1.05;
-    e.rotation.x += dt * 0.5;
+    state.expertLit[i] += (litTargets[i] - state.expertLit[i]) * Math.min(1, dt * 3.2);
+    const lit = state.expertLit[i];
+    e.rotation.y += dt * (0.35 + 0.7 * lit);
+    e.rotation.x += dt * 0.4;
     state.expertFlash[i] *= Math.exp(-dt * 2.0);
     const f = state.expertFlash[i];
     maxFlash = Math.max(maxFlash, f);
-    e.material.emissiveIntensity = 0.25 + 0.8 * bankDim + 2.4 * f + 0.25 * state.compileHot;
-    e.material.opacity = 0.45 + 0.55 * bankDim;
-    bankHalos[i].material.opacity = 0.26 * bankDim + 0.35 * f;
-    const es = 1 + 0.35 * f + 0.05 * Math.sin(t * 2.2 + i);
+    e.material.emissiveIntensity = 0.12 + 1.0 * lit + 2.5 * f + 0.25 * compileVis * lit;
+    e.material.opacity = 0.2 + 0.8 * lit;
+    bankHalos[i].material.opacity = 0.06 + 0.22 * lit + 0.35 * f;
+    const es = 0.82 + 0.18 * lit + 0.38 * f + 0.05 * Math.sin(t * 2.2 + i) * lit;
     e.scale.setScalar(es);
   }
-  bankHub.material.emissiveIntensity = 0.9 + 0.5 * state.compileHot + 0.6 * Math.sin(t * 2.0) * 0.3 + 0.8 * maxFlash;
+  bankHub.material.emissiveIntensity = 0.9 + 0.5 * compileVis + 0.18 * Math.sin(t * 2.0) + 0.8 * maxFlash;
   bankHub.scale.setScalar(1 + 0.12 * state.pulse + 0.2 * maxFlash);
-  bankGlow.material.opacity = 0.28 + 0.22 * state.compileHot + 0.3 * maxFlash;
+  bankGlow.material.opacity = 0.24 + 0.22 * compileVis + 0.3 * maxFlash;
 
   /* ---- trigger gate ---- */
   const th = state.trigHot;
@@ -2765,6 +3008,9 @@ function tick() {
     el.style.borderColor = state.highlight === l.id && elapsed < state.highlightUntil ? l.color : '';
   }
 
+  /* ---- real trace HUD ---- */
+  if (trace) { drawTraceHud(curStep); traceReadout(curStep); }
+
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
@@ -2800,6 +3046,22 @@ window.__atelier = {
   },
   setMode,
   getMode: () => state.mode,
+  traceStep: () => state.traceStep,
+  jumpToStep(n) {
+    if (!trace) return;
+    state.mode = 'loop'; state.modeStart = elapsed;
+    state.frozenStep = null;
+    state.traceT = TRACE.duration_s * (n / trace.n);
+    state.lastTraceStep = -1;
+  },
+  freezeAt(n) {
+    if (!trace) return;
+    state.mode = 'loop'; state.modeStart = elapsed;
+    state.frozenStep = Math.max(0, Math.min(trace.n - 1, n | 0));
+    state.lastTraceStep = -1;
+  },
+  unfreeze() { state.frozenStep = null; },
+  trace: trace ? { n: trace.n, tau: trace.tau, compiles: trace.compiles, act_steps: TRACE.act_steps } : null,
   labelPositions() {
     const out = {};
     for (const l of LABELS) out[l.id] = this.project(l.pos.x, l.pos.y, l.pos.z);
